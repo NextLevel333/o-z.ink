@@ -68,5 +68,10 @@ The project has automatic API grants disabled, so the migration grants explicitl
 
 ## Importing the 15 existing artworks (after the migration)
 
-`npm run import:artworks -- --dry-run` validates local files only (no network, no credentials).
-The real import (`npm run import:artworks`) needs `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`, then prompts for your email, password (hidden) and authenticator code. No service-role key is used; all writes pass through RLS. It is idempotent via `legacy_id`.
+Sign in to `/admin/` (password + authenticator code). On **Overview**, the **Import existing artwork** panel appears while the library is empty (or an import was interrupted). Click **Import 15 artworks** and confirm.
+
+- It runs in your signed-in browser, so every write passes the same RLS and MFA rules as any other admin action. No password, code or privileged key is given to anyone else.
+- It uses the optimized WebP files already shipped with the site (`/art/*.webp`) and the titles and order in `src/data/artworks.json`. The 15 pieces published on the old site are imported and published in their original order; the 3 unreferenced archived images are not imported. The original files in `images/` are not touched.
+- Duplicates are prevented: each piece is matched on its permanent `legacy_id` (a unique column). Re-running skips anything already imported, resumes an interrupted draft, and never republishes a piece you have since hidden or archived.
+- Files are uploaded to the private bucket first and the row is published last, so a failure never exposes anything. Click the button again to resume.
+- The old site had no descriptions, so descriptions are empty and alt text is "<title>, custom tattoo artwork by O-Z.INK". Edit any piece in the dashboard.

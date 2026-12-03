@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { legacyEntries, loadLegacyFiles, runImport } from './legacy-import';
 import {
   AdminError,
   type AdminArtwork,
@@ -27,6 +28,7 @@ interface Row {
   featured: boolean;
   position: number;
   updated_at: string;
+  legacy_id?: string | null;
 }
 
 const fail = (error: { message: string } | null, fallback: string): never => {
@@ -60,6 +62,7 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
     position: r.position,
     thumbUrl: thumbs.get(`${r.id}/480.webp`) ?? '',
     updatedAt: r.updated_at,
+    legacyId: r.legacy_id ?? null,
   });
 
   async function patchRow(id: string, values: Record<string, unknown>) {
@@ -118,7 +121,7 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
     async listArtworks() {
       const { data, error } = await db
         .from('artworks')
-        .select('id,title,description,alt_text,status,featured,position,updated_at')
+        .select('id,title,description,alt_text,status,featured,position,updated_at,legacy_id')
         .order('position', { ascending: true })
         .order('created_at', { ascending: true });
       if (error) return fail(error, 'Could not load artwork.');
@@ -190,6 +193,10 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
       // Files are private once the row is gone, so a failed cleanup leaves only inaccessible orphans.
       const { error: rmErr } = await db.storage.from(BUCKET).remove(allPaths(id));
       if (rmErr) throw new AdminError('Deleted, but some stored files could not be removed. They are not accessible.');
+    },
+
+    importLegacy(onProgress) {
+      return runImport(db, legacyEntries(), (entry) => loadLegacyFiles(entry), onProgress);
     },
 
     async getSettings(): Promise<SiteSettings> {

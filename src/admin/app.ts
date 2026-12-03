@@ -1,4 +1,5 @@
 import { ACCEPT, HEIC_HELP, processImage, validateFile } from './image';
+import { LEGACY_COUNT } from './legacy-import';
 import { STATUS_LABEL, type AdminArtwork, type AdminStore, type AuthState, type SessionInfo, type SiteSettings, type Status } from './types';
 
 const root = document.getElementById('admin-root') as HTMLElement;
@@ -182,6 +183,17 @@ function renderView(): string {
   return siteHtml();
 }
 
+/** Offered on a fresh library, or to finish an interrupted import. Never offered again once the work is imported. */
+function importPanelHtml(): string {
+  if (!store.importLegacy) return '';
+  const imported = artworks.filter((a) => a.legacyId);
+  if (imported.length && !imported.some((a) => a.status === 'draft')) return '';
+  return `<div class="panel" id="import-panel"><h2>Import your <em>existing artwork</em></h2>
+    <p class="hint">Bring the ${LEGACY_COUNT} pieces from the current website into the dashboard. They are published right away in their current order, and the original files are not changed. Safe to run more than once.</p>
+    <div><button class="btn primary" type="button" data-act="import-legacy">Import ${LEGACY_COUNT} artworks</button></div>
+    <p class="hint" id="import-status" role="status" aria-live="polite"></p></div>`;
+}
+
 function overviewHtml() {
   const c = counts();
   const stat = (label: string, n: number, f: Filter) =>
@@ -204,6 +216,7 @@ function overviewHtml() {
       <button class="btn" type="button" data-act="gallery-preview">Preview gallery</button>
       <a class="btn" href="#/site">Edit biography</a>
     </div>
+    ${importPanelHtml()}
     ${c.draft ? `<div class="panel"><h2>Waiting to <em>publish</em></h2><p class="hint">${c.draft} draft${c.draft === 1 ? '' : 's'} not yet visible to visitors.</p><div><button class="btn" type="button" data-act="goto-filter" data-filter="draft">Review drafts</button></div></div>` : ''}
     <div class="panel"><h2>Recently <em>changed</em></h2><div class="recent">${recent || '<p class="hint">No artwork yet.</p>'}</div></div>`;
 }
@@ -618,6 +631,20 @@ async function onClick(e: MouseEvent) {
       return $<HTMLInputElement>('#file-lib')?.click();
     case 'pick-cam':
       return $<HTMLInputElement>('#file-cam')?.click();
+    case 'import-legacy':
+      if (await confirmBox('Import existing artwork?', `${LEGACY_COUNT} pieces from the current website will be published immediately, in their current order.`, 'Import')) {
+        const status = $('#import-status');
+        t.setAttribute('disabled', '');
+        await guarded(async () => {
+          const r = await store.importLegacy!((done, total, title) => {
+            if (status) status.textContent = title ? `Importing ${done + 1} of ${total}: ${title}…` : 'Finishing…';
+          });
+          await reload();
+          toast(`Imported ${r.imported} artwork${r.imported === 1 ? '' : 's'}${r.skipped ? `, ${r.skipped} already present` : ''}.`);
+        });
+        await reload().catch(() => undefined);
+      }
+      return;
     case 'archive':
       if (await confirmBox('Archive this artwork?', 'It will be removed from the website immediately. You can restore it later as a draft.', 'Archive')) {
         await guarded(async () => {

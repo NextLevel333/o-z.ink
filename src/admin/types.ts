@@ -18,6 +18,8 @@ export interface AdminArtwork {
   /** Small image for lists. Signed (expiring) URL for private storage. */
   thumbUrl: string;
   updatedAt: string;
+  /** Set for artwork imported from the original website. */
+  legacyId?: string | null;
 }
 
 export interface ArtworkPatch {
@@ -77,6 +79,9 @@ export interface AdminStore {
   archive(id: string): Promise<void>;
   restore(id: string): Promise<void>;
   deletePermanently(id: string): Promise<void>;
+
+  /** Supabase only: one-time, repeatable import of the artwork from the original website. */
+  importLegacy?(onProgress: (done: number, total: number, title: string) => void): Promise<{ imported: number; skipped: number }>;
 
   getSettings(): Promise<SiteSettings>;
   saveSettings(settings: SiteSettings): Promise<void>;
