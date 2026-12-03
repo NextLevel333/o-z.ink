@@ -1,26 +1,15 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { can } from '../../src/admin/permissions';
 import { fitSize, validateFile, variantWidthsFor } from '../../src/admin/image';
 import { createMockStore } from '../../src/admin/mock-store';
 
 const sql = readFileSync('supabase/migrations/20261203000000_init_admin.sql', 'utf8');
 
-describe('permissions', () => {
-  it('owner-only actions are denied to artists', () => {
-    expect(can('artist', 'artwork.deletePermanently')).toBe(false);
-    expect(can('artist', 'site.editBooking')).toBe(false);
-    expect(can('owner', 'artwork.deletePermanently')).toBe(true);
-    expect(can('artist', 'artwork.publish')).toBe(true);
-    expect(can(null, 'artwork.read')).toBe(false);
-  });
-});
-
 describe('mock store rules', () => {
-  const signedIn = async (role: 'owner' | 'artist') => {
+  const signedIn = async () => {
     const s = createMockStore();
-    await s.demoSignIn!(role);
+    await s.demoSignIn!();
     return s;
   };
 
@@ -28,17 +17,8 @@ describe('mock store rules', () => {
     await expect(createMockStore().listArtworks()).rejects.toThrow();
   });
 
-  it('artist cannot delete permanently or edit booking details', async () => {
-    const s = await signedIn('artist');
-    const art = (await s.listArtworks())[0];
-    await s.archive(art.id);
-    await expect(s.deletePermanently(art.id)).rejects.toThrow();
-    const cfg = await s.getSettings();
-    await expect(s.saveSettings({ ...cfg, email: 'x@example.com' })).rejects.toThrow();
-  });
-
-  it('owner can delete only archived work', async () => {
-    const s = await signedIn('owner');
+  it('can delete only archived work', async () => {
+    const s = await signedIn();
     const art = (await s.listArtworks()).find((a) => a.status === 'published')!;
     await expect(s.deletePermanently(art.id)).rejects.toThrow();
     await s.archive(art.id);
@@ -47,7 +27,7 @@ describe('mock store rules', () => {
   });
 
   it('restoring archived work returns it as a draft, never published', async () => {
-    const s = await signedIn('artist');
+    const s = await signedIn();
     const art = (await s.listArtworks()).find((a) => a.status === 'published')!;
     await s.archive(art.id);
     await s.restore(art.id);
@@ -55,7 +35,7 @@ describe('mock store rules', () => {
   });
 
   it('allows a single featured piece', async () => {
-    const s = await signedIn('artist');
+    const s = await signedIn();
     const [a, b] = (await s.listArtworks()).filter((x) => x.status === 'published');
     await s.setFeatured(a.id, true);
     await s.setFeatured(b.id, true);
@@ -78,12 +58,18 @@ describe('image helpers', () => {
 
 describe('database policy (static checks)', () => {
   it('enables RLS on every table', () => {
-    for (const t of ['profiles', 'artworks', 'site_settings']) {
+    for (const t of ['admin', 'artworks', 'site_settings']) {
       expect(sql).toMatch(new RegExp(`alter table public\\.${t} enable row level security`, 'i'));
     }
   });
   it('admin checks require a second factor', () => {
     expect(sql).toMatch(/aal.*aal2/is);
+  });
+  it('allows exactly one administrator and no client access to that table', () => {
+    expect(sql).toMatch(/singleton boolean primary key default true check \(singleton\)/i);
+    expect(sql).toMatch(/revoke all on public\.admin from anon, authenticated/i);
+    expect(sql).not.toMatch(/create policy[^;]*on public\.admin/i);
+    expect(sql).not.toMatch(/app_role|profiles|is_owner/i);
   });
   it('public view exposes only published work', () => {
     expect(sql).toMatch(/public_artworks[\s\S]*?status\s*=\s*'published'/i);

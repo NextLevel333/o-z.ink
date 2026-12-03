@@ -1,5 +1,4 @@
 import { ACCEPT, HEIC_HELP, processImage, validateFile } from './image';
-import { can } from './permissions';
 import { STATUS_LABEL, type AdminArtwork, type AdminStore, type AuthState, type SessionInfo, type SiteSettings, type Status } from './types';
 
 const root = document.getElementById('admin-root') as HTMLElement;
@@ -100,13 +99,9 @@ async function renderAuth(s: AuthState, error = '') {
   if (s.state === 'signed-out') {
     root.innerHTML =
       store.mode === 'demo'
-        ? card(`<h1>Artist <em>dashboard</em></h1>
-            <p class="hint">Preview the dashboard with mock data. Choose which kind of account to try:</p>
-            <div class="role-pick">
-              <button class="btn primary" data-act="demo-login" data-role="owner" type="button">Enter as Owner</button>
-              <button class="btn" data-act="demo-login" data-role="artist" type="button">Enter as Artist</button>
-            </div>
-            <p class="hint">Owner can edit booking details and permanently delete archived work. Artist cannot.</p>`)
+        ? card(`<h1>Admin <em>dashboard</em></h1>
+            <p class="hint">Preview the dashboard with mock data. Nothing here is real sign-in or storage.</p>
+            <div class="role-pick"><button class="btn primary" data-act="demo-login" type="button">Enter demo</button></div>`)
         : card(`<h1>Sign <em>in</em></h1>
             <form data-form="signin" class="form" style="gap:1rem">
               <label class="field"><span>Email</span><input type="email" name="email" autocomplete="username" required></label>
@@ -114,12 +109,7 @@ async function renderAuth(s: AuthState, error = '') {
               ${err}
               <button class="btn primary" type="submit">Continue</button>
             </form>
-            <p class="hint">Access is by invitation only. You will be asked for a two-factor code next.</p>`);
-  } else if (s.state === 'set-password') {
-    root.innerHTML = card(`<h1>Choose a <em>password</em></h1>
-      <form data-form="setpw" class="form" style="gap:1rem">
-        <label class="field"><span>New password (12+ characters)</span><input type="password" name="password" minlength="12" autocomplete="new-password" required></label>
-        ${err}<button class="btn primary" type="submit">Save password</button></form>`);
+            <p class="hint">Private. You will be asked for a two-factor code next.</p>`);
   } else if (s.state === 'needs-mfa-enroll') {
     root.innerHTML = card('<p class="loading">Preparing two-factor setup…</p>');
     try {
@@ -141,7 +131,7 @@ async function renderAuth(s: AuthState, error = '') {
         ${err}<button class="btn primary" type="submit">Verify</button></form>
         <button class="btn quiet" data-act="signout" type="button">Sign out</button>`);
   } else if (s.state === 'no-access') {
-    root.innerHTML = card(`<h1>No <em>access</em></h1><p class="hint">${esc(error) || 'This account has not been given dashboard access. Ask the site owner.'}</p><button class="btn" data-act="signout" type="button">Sign out</button>`);
+    root.innerHTML = card(`<h1>No <em>access</em></h1><p class="hint">${esc(error) || 'This account is not the authorized administrator.'}</p><button class="btn" data-act="signout" type="button">Sign out</button>`);
   }
   $<HTMLInputElement>('input:not([type=hidden])', root)?.focus();
 }
@@ -169,7 +159,6 @@ function renderShell() {
       <aside class="side"><div class="mark">O-Z<i>.</i>INK</div>
         <nav class="nav" aria-label="Dashboard">${nav}</nav>
         <div class="side-foot">
-          <span class="badge ${session.role === 'owner' ? 'published' : 'draft'}">${session.role}</span>
           <span>${esc(session.email)}</span>
           <a href="${SITE}" target="_blank" rel="noopener">View website ↗</a>
           <button class="btn quiet" data-act="signout" type="button">Sign out</button>
@@ -206,7 +195,7 @@ function overviewHtml() {
         <span class="badge ${a.status}">${STATUS_LABEL[a.status]}</span></button>`,
     )
     .join('');
-  return `<div class="page-head"><p class="eyebrow">Welcome${session.role === 'owner' ? ', owner' : ''}</p><h1>Your <em>studio</em></h1>
+  return `<div class="page-head"><p class="eyebrow">Welcome back</p><h1>Your <em>studio</em></h1>
     <p class="hint">${store.mode === 'demo' ? 'Demo data: nothing you do here reaches the real website.' : 'Published changes appear on the website right away.'}</p></div>
     <div class="stats">${stat('Published', c.published, 'published')}${stat('Drafts', c.draft, 'draft')}${stat('Hidden', c.hidden, 'hidden')}${stat('Archived', c.archived, 'archived')}</div>
     <div class="actions">
@@ -234,7 +223,7 @@ function libraryHtml() {
     <ul class="list" id="list"></ul>`;
 }
 
-const reorderable = () => filter === 'all' && !query.trim() && can(session.role, 'artwork.write');
+const reorderable = () => filter === 'all' && !query.trim();
 
 function visibleArtworks() {
   const q = query.trim().toLowerCase();
@@ -308,22 +297,18 @@ function renderQueue() {
 
 function siteHtml() {
   const s = settings!;
-  const ownerOnly = !can(session.role, 'site.editBooking');
-  const canBio = can(session.role, 'site.editBio');
-  const dis = ownerOnly ? 'disabled' : '';
   return `<div class="page-head"><p class="eyebrow">Biography &amp; booking</p><h1>Site <em>information</em></h1></div>
     <form class="form" data-form="site">
-      <label class="field"><span>Artist biography</span><textarea name="bio" rows="6" maxlength="4000" ${canBio ? '' : 'disabled'}>${esc(s.bio)}</textarea>
+      <label class="field"><span>Artist biography</span><textarea name="bio" rows="6" maxlength="4000" >${esc(s.bio)}</textarea>
         <small class="hint">Wrap a phrase in *asterisks* to show it in violet italics.</small></label>
       <div class="two">
-        <label class="field"><span>Booking email</span><input type="email" name="email" value="${esc(s.email)}" maxlength="200" ${dis}></label>
-        <label class="field"><span>Location</span><input type="text" name="location" value="${esc(s.location)}" maxlength="120" ${dis}></label>
+        <label class="field"><span>Booking email</span><input type="email" name="email" value="${esc(s.email)}" maxlength="200"></label>
+        <label class="field"><span>Location</span><input type="text" name="location" value="${esc(s.location)}" maxlength="120"></label>
       </div>
-      <label class="field"><span>Booking message</span><textarea name="bookingNote" rows="3" maxlength="1000" ${dis}>${esc(s.bookingNote)}</textarea></label>
-      <label class="field"><span>Instagram handle</span><input type="text" name="instagram" value="${esc(s.instagram)}" maxlength="120" placeholder="@yourname" ${dis}></label>
-      ${ownerOnly ? '<p class="hint">Contact and booking details can only be changed by the site owner.</p>' : ''}
+      <label class="field"><span>Booking message</span><textarea name="bookingNote" rows="3" maxlength="1000">${esc(s.bookingNote)}</textarea></label>
+      <label class="field"><span>Instagram handle</span><input type="text" name="instagram" value="${esc(s.instagram)}" maxlength="120" placeholder="@yourname"></label>
       <p class="form-error" role="alert" id="form-error"></p>
-      <div><button class="btn primary" type="submit" ${canBio ? '' : 'disabled'}>Save changes</button></div>
+      <div><button class="btn primary" type="submit">Save changes</button></div>
     </form>`;
 }
 
@@ -365,8 +350,6 @@ function confirmBox(title: string, text: string, action: string, danger = false)
 async function openEditor(id: string) {
   const a = artworks.find((x) => x.id === id);
   if (!a) return;
-  const canWrite = can(session.role, 'artwork.write');
-  const canPublish = can(session.role, 'artwork.publish');
   const archived = a.status === 'archived';
   const d = dialog(
     `<form class="dlg" data-form="edit" data-id="${esc(a.id)}">
@@ -374,28 +357,28 @@ async function openEditor(id: string) {
       <div class="editor">
         <img class="pic" id="ed-pic" src="${esc(a.thumbUrl)}" alt="">
         <div class="fields">
-          <label class="field"><span>Title</span><input type="text" name="title" maxlength="120" value="${esc(a.title)}" ${canWrite ? '' : 'disabled'} required></label>
-          <label class="field"><span>Description</span><textarea name="description" rows="3" maxlength="2000" ${canWrite ? '' : 'disabled'}>${esc(a.description)}</textarea></label>
-          <label class="field"><span>Image description for screen readers</span><input type="text" name="alt" maxlength="300" value="${esc(a.alt)}" placeholder="e.g. Black and grey forearm sleeve with geometric lines" ${canWrite ? '' : 'disabled'}></label>
+          <label class="field"><span>Title</span><input type="text" name="title" maxlength="120" value="${esc(a.title)}"  required></label>
+          <label class="field"><span>Description</span><textarea name="description" rows="3" maxlength="2000" >${esc(a.description)}</textarea></label>
+          <label class="field"><span>Image description for screen readers</span><input type="text" name="alt" maxlength="300" value="${esc(a.alt)}" placeholder="e.g. Black and grey forearm sleeve with geometric lines" ></label>
           <div><span class="field-label">Visibility</span>
             <div class="seg" role="radiogroup" aria-label="Visibility">
               ${(['draft', 'published', 'hidden'] as const)
-                .map((s) => `<label><input type="radio" name="status" value="${s}" ${a.status === s ? 'checked' : ''} ${archived || !canPublish ? 'disabled' : ''}>${STATUS_LABEL[s]}</label>`)
+                .map((s) => `<label><input type="radio" name="status" value="${s}" ${a.status === s ? 'checked' : ''} ${archived ? 'disabled' : ''}>${STATUS_LABEL[s]}</label>`)
                 .join('')}
             </div>
             <p class="hint" style="margin-top:.4rem">${archived ? 'Archived work is off the website. Restore it to make changes.' : 'Draft and Hidden are private. Only Published appears on the website.'}</p>
           </div>
-          <label class="check"><input type="checkbox" name="featured" ${a.featured ? 'checked' : ''} ${archived || !canPublish ? 'disabled' : ''}> Feature on the homepage (published work only)</label>
+          <label class="check"><input type="checkbox" name="featured" ${a.featured ? 'checked' : ''} ${archived ? 'disabled' : ''}> Feature on the homepage (published work only)</label>
           <p class="form-error" role="alert" id="form-error"></p>
         </div>
       </div>
       <div class="dlg-actions">
         <div>
           <button class="btn" type="button" data-act="preview" data-id="${esc(a.id)}">Preview</button>
-          ${archived ? (can(session.role, 'artwork.archive') ? `<button class="btn" type="button" data-act="restore" data-id="${esc(a.id)}">Restore as draft</button>` : '') : can(session.role, 'artwork.archive') ? `<button class="btn danger" type="button" data-act="archive" data-id="${esc(a.id)}">Archive</button>` : ''}
-          ${archived && can(session.role, 'artwork.deletePermanently') ? `<button class="btn danger" type="button" data-act="delete" data-id="${esc(a.id)}">Delete forever</button>` : ''}
+          ${archived ? `<button class="btn" type="button" data-act="restore" data-id="${esc(a.id)}">Restore as draft</button>` : `<button class="btn danger" type="button" data-act="archive" data-id="${esc(a.id)}">Archive</button>`}
+          ${archived ? `<button class="btn danger" type="button" data-act="delete" data-id="${esc(a.id)}">Delete forever</button>` : ''}
         </div>
-        <div><button class="btn quiet" type="button" data-act="close-dlg">Cancel</button><button class="btn primary" type="submit" ${canWrite ? '' : 'disabled'}>Save</button></div>
+        <div><button class="btn quiet" type="button" data-act="close-dlg">Cancel</button><button class="btn primary" type="submit">Save</button></div>
       </div>
     </form>`,
     `Edit ${a.title || 'artwork'}`,
@@ -556,7 +539,6 @@ function titleFromName(name: string) {
 }
 
 async function addFiles(files: File[]) {
-  if (!can(session.role, 'artwork.write')) return toast('You do not have permission to upload.', 'error');
   for (const f of files) jobs.push({ id: ++jobSeq, name: f.name || 'Photo', state: 'queued', pct: 0, text: '' });
   const mine = jobs.slice(-files.length);
   renderQueue();
@@ -601,7 +583,7 @@ async function onClick(e: MouseEvent) {
   const id = t.dataset.id ?? '';
   switch (t.dataset.act) {
     case 'demo-login':
-      await store.demoSignIn?.(t.dataset.role as 'owner' | 'artist');
+      await store.demoSignIn?.();
       return refreshAuth();
     case 'demo-reset':
       await store.demoReset?.();
@@ -679,10 +661,6 @@ async function onSubmit(e: SubmitEvent) {
   try {
     if (kind === 'signin') {
       await store.signIn(String(data.get('email')), String(data.get('password')));
-      return await refreshAuth();
-    }
-    if (kind === 'setpw') {
-      await store.setPassword(String(data.get('password')));
       return await refreshAuth();
     }
     if (kind === 'mfa') {

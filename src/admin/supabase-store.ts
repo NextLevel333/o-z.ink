@@ -5,7 +5,6 @@ import {
   type AdminStore,
   type AuthState,
   type ProcessedImage,
-  type Role,
   type SiteSettings,
   type Status,
 } from './types';
@@ -39,9 +38,6 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
   const db: SupabaseClient = createClient(url, anonKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
   });
-  // Invite and recovery links arrive with the token in the URL hash; remember that before it is consumed.
-  const arrivedViaLink = typeof location !== 'undefined' && /type=(invite|recovery)/.test(location.hash);
-  let mustSetPassword = arrivedViaLink;
   let factorId: string | null = null;
 
   const publicPaths = (id: string) => WIDTHS.map((w) => `${id}/${w}.webp`);
@@ -98,7 +94,6 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
     async authState(): Promise<AuthState> {
       const { data: s } = await db.auth.getSession();
       if (!s.session) return { state: 'signed-out' };
-      if (mustSetPassword) return { state: 'set-password' };
 
       const { data: aal, error } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
       if (error) fail(error, 'Could not check two-factor status.');
@@ -112,20 +107,15 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
       }
 
       const user = s.session.user;
-      const { data: profile } = await db.from('profiles').select('role').eq('id', user.id).maybeSingle();
-      if (!profile) return { state: 'no-access' };
-      return { state: 'ready', session: { userId: user.id, email: user.email ?? '', role: profile.role as Role } };
+      // The database is the authority: only the registered administrator can read anything.
+      const { error: probe } = await db.from('site_settings').select('id').single();
+      if (probe) return { state: 'no-access' };
+      return { state: 'ready', session: { userId: user.id, email: user.email ?? '' } };
     },
 
     async signIn(email, password) {
       const { error } = await db.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw new AdminError('Sign-in failed. Check your email and password.');
-    },
-    async setPassword(password) {
-      const { error } = await db.auth.updateUser({ password });
-      if (error) fail(error, 'Could not set the password.');
-      mustSetPassword = false;
-      history.replaceState(null, '', location.pathname);
     },
     async signOut() {
       await db.auth.signOut();
@@ -227,7 +217,7 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
     async deletePermanently(id) {
       const { data, error } = await db.from('artworks').delete().eq('id', id).select('id');
       if (error) fail(error, 'Could not delete.');
-      if (!data?.length) throw new AdminError('Only the owner can delete, and only archived artwork.');
+      if (!data?.length) throw new AdminError('Only archived artwork can be deleted.');
       await db.storage.from(PRIVATE).remove([`${id}/master.webp`, ...publicPaths(id)]);
       await removePublic(id).catch(() => undefined);
     },
@@ -244,7 +234,7 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
         .eq('id', true)
         .select('id');
       if (error) fail(error, 'Could not save.');
-      if (!data?.length) throw new AdminError('You do not have permission to save these details.');
+      if (!data?.length) throw new AdminError('Could not save. Sign in again.');
     },
   };
 }

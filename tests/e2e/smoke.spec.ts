@@ -100,7 +100,7 @@ test('admin: unconfigured build is locked, demo build supports the core flow', a
   await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(1);
   if (await page.getByText('Not configured').count()) return;
 
-  await page.getByRole('button', { name: 'Enter as Artist' }).click();
+  await page.getByRole('button', { name: 'Enter demo' }).click();
   await expect(page.getByRole('heading', { name: /Your studio/ })).toBeVisible();
   await page.getByRole('link', { name: /Artwork/ }).first().click();
   const rows = page.locator('#list .row');
@@ -112,6 +112,6 @@ test('admin: unconfigured build is locked, demo build supports the core flow', a
   await expect(page.getByText('No artwork matches')).toBeVisible();
 
   await page.getByRole('link', { name: /Site info/ }).first().click();
-  await expect(page.locator('input[name="email"]')).toBeDisabled();
+  await expect(page.locator('input[name="email"]')).toBeEnabled();
   await expect(page.locator('textarea[name="bio"]')).toBeEnabled();
 });

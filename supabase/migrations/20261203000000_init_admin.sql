@@ -1,44 +1,29 @@
--- O-Z.INK admin backend. Apply with `supabase db push` (see docs/ADMIN.md).
--- Authorization model: every admin must hold a row in public.profiles AND have a session at assurance
--- level aal2 (i.e. completed two-factor authentication). Both checks run inside Postgres, so a stolen
--- password or a modified browser client cannot read or change anything.
+-- O-Z.INK admin backend (single administrator). Apply with `supabase db push` or the SQL editor (docs/ADMIN.md).
+-- Authorization model: exactly one auth user is registered in public.admin, and every request must also be
+-- at assurance level aal2 (completed two-factor). Both checks run inside Postgres, so a stolen password or a
+-- modified browser client cannot read or change anything.
 
-create type public.app_role as enum ('owner', 'artist');
 create type public.artwork_status as enum ('draft', 'published', 'hidden', 'archived');
 
--- ---------------------------------------------------------------- profiles
--- Rows are created by the project owner (SQL editor / dashboard) when inviting a user. No client policy
--- can insert, update or delete them, so nobody can grant themselves a role.
-create table public.profiles (
-  id uuid primary key references auth.users (id) on delete cascade,
-  role public.app_role not null,
-  display_name text,
+-- ---------------------------------------------------------------- the single administrator
+-- One row, enforced by the boolean primary key. It is inserted by hand in the SQL editor; no policy lets a
+-- client read or write it, so nobody can add themselves or anyone else.
+create table public.admin (
+  singleton boolean primary key default true check (singleton),
+  user_id uuid not null unique references auth.users (id) on delete cascade,
   created_at timestamptz not null default now()
 );
-alter table public.profiles enable row level security;
+alter table public.admin enable row level security;
+revoke all on public.admin from anon, authenticated;
 
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select coalesce((select auth.jwt() ->> 'aal'), '') = 'aal2'
-     and exists (select 1 from public.profiles p where p.id = (select auth.uid()));
+     and exists (select 1 from public.admin a where a.user_id = (select auth.uid()));
 $$;
-
-create or replace function public.is_owner() returns boolean
-language sql stable security definer set search_path = ''
-as $$
-  select coalesce((select auth.jwt() ->> 'aal'), '') = 'aal2'
-     and exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'owner');
-$$;
-
 revoke all on function public.is_admin() from public, anon;
-revoke all on function public.is_owner() from public, anon;
 grant execute on function public.is_admin() to authenticated;
-grant execute on function public.is_owner() to authenticated;
-
--- A signed-in user may read only their own profile (needed to learn their role before the MFA step).
-create policy profiles_read_own on public.profiles for select to authenticated
-  using (id = (select auth.uid()));
 
 -- ---------------------------------------------------------------- artworks
 create table public.artworks (
@@ -52,7 +37,6 @@ create table public.artworks (
   width integer,
   height integer,
   legacy_id text unique,
-  created_by uuid references auth.users (id) default auth.uid(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   published_at timestamptz,
@@ -81,9 +65,9 @@ create policy artworks_admin_select on public.artworks for select to authenticat
 create policy artworks_admin_insert on public.artworks for insert to authenticated with check (public.is_admin());
 create policy artworks_admin_update on public.artworks for update to authenticated
   using (public.is_admin()) with check (public.is_admin());
--- Only the owner may permanently delete, and only artwork that is already archived.
-create policy artworks_owner_delete on public.artworks for delete to authenticated
-  using (public.is_owner() and status = 'archived');
+-- Permanent deletion is only possible for artwork that is already archived.
+create policy artworks_admin_delete on public.artworks for delete to authenticated
+  using (public.is_admin() and status = 'archived');
 
 revoke all on public.artworks from anon;
 
@@ -105,27 +89,20 @@ create table public.site_settings (
   location text not null default '' check (char_length(location) <= 120),
   booking_note text not null default '' check (char_length(booking_note) <= 1000),
   instagram text not null default '' check (char_length(instagram) <= 120),
-  updated_at timestamptz not null default now(),
-  updated_by uuid references auth.users (id)
+  updated_at timestamptz not null default now()
 );
 alter table public.site_settings enable row level security;
 insert into public.site_settings (id) values (true) on conflict do nothing;
 
-create or replace function public.site_settings_guard() returns trigger
+create or replace function public.site_settings_touch() returns trigger
 language plpgsql security invoker set search_path = ''
 as $$
 begin
-  if not public.is_owner() and (
-       new.email is distinct from old.email or new.location is distinct from old.location
-    or new.booking_note is distinct from old.booking_note or new.instagram is distinct from old.instagram) then
-    raise exception 'Only the owner can change contact and booking details' using errcode = '42501';
-  end if;
   new.updated_at := now();
-  new.updated_by := auth.uid();
   return new;
 end $$;
-create trigger site_settings_guard before update on public.site_settings
-  for each row execute function public.site_settings_guard();
+create trigger site_settings_touch before update on public.site_settings
+  for each row execute function public.site_settings_touch();
 
 create policy settings_admin_select on public.site_settings for select to authenticated using (public.is_admin());
 create policy settings_admin_update on public.site_settings for update to authenticated
@@ -145,7 +122,7 @@ revoke all on public.public_artworks, public.public_site_settings from public;
 grant select on public.public_artworks, public.public_site_settings to anon, authenticated;
 
 -- ---------------------------------------------------------------- storage
--- artwork-private: every image, admins only (signed URLs). artwork-public: only published derivatives,
+-- artwork-private: every image, admin only (signed URLs). artwork-public: only published derivatives,
 -- which the dashboard copies on publish and removes on unpublish/archive.
 -- Buckets accept WebP only and enforce size limits server-side.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types) values

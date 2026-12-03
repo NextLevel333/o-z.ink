@@ -3,7 +3,7 @@
 project_id = "o-z-ink"
 
 [auth]
-enable_signup = false                  # invite-only
+enable_signup = false                  # no public registration
 enable_anonymous_sign_ins = false
 site_url = "http://127.0.0.1:4321/admin/"
 additional_redirect_urls = ["http://127.0.0.1:4321/admin/"]

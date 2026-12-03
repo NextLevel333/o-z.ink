@@ -1,5 +1,4 @@
 import data from '../data/artworks.json';
-import { can, PermissionError, type Action } from './permissions';
 import { restored, withFeatured, withOrder, withStatus } from './rules';
 import {
   AdminError,
@@ -8,7 +7,6 @@ import {
   type ArtworkPatch,
   type AuthState,
   type ProcessedImage,
-  type Role,
   type SiteSettings,
   type Status,
 } from './types';
@@ -20,7 +18,7 @@ import {
 
 type Record_ = AdminArtwork & { img: string };
 interface Persisted {
-  role: Role | null;
+  signedIn: boolean;
   artworks: Record_[];
   settings: SiteSettings;
 }
@@ -68,7 +66,7 @@ function seed(): Persisted {
     updatedAt: '2026-01-01T00:00:00.000Z',
   });
   return {
-    role: null,
+    signedIn: false,
     artworks: [
       ...published,
       extra(1, 'swim', 'Sketch in progress (demo draft)', 'draft'),
@@ -111,8 +109,8 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
       /* quota exceeded: keep working in memory */
     }
   };
-  const need = (action: Action) => {
-    if (!can(state.role, action)) throw new PermissionError(action);
+  const need = () => {
+    if (!state.signedIn) throw new AdminError('Not signed in.');
   };
   const strip = ({ img: _img, ...a }: Record_): AdminArtwork => a;
   const find = (id: string) => {
@@ -133,18 +131,15 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
     mode: 'demo',
 
     async authState(): Promise<AuthState> {
-      return state.role
-        ? { state: 'ready', session: { userId: `demo-${state.role}`, email: `${state.role}@demo.invalid`, role: state.role } }
+      return state.signedIn
+        ? { state: 'ready', session: { userId: 'demo', email: 'demo@demo.invalid' } }
         : { state: 'signed-out' };
     },
     async signIn() {
-      throw new AdminError('Demo mode has no real sign-in. Choose a demo role instead.');
-    },
-    async setPassword() {
-      throw new AdminError('Not available in demo mode.');
+      throw new AdminError('Demo mode has no real sign-in. Use the demo button instead.');
     },
     async signOut() {
-      state.role = null;
+      state.signedIn = false;
       save();
     },
     async mfaEnroll() {
@@ -153,8 +148,8 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
     async mfaVerify() {
       throw new AdminError('Two-factor authentication is only available with Supabase.');
     },
-    async demoSignIn(role) {
-      state.role = role;
+    async demoSignIn() {
+      state.signedIn = true;
       save();
     },
     async demoReset() {
@@ -163,16 +158,16 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
     },
 
     async listArtworks() {
-      need('artwork.read');
+      need();
       return [...state.artworks].sort((a, b) => a.position - b.position).map(strip);
     },
     async imageUrl(id, width) {
-      need('artwork.read');
+      need();
       const a = find(id);
       return a.img.startsWith('data:') ? a.img : `${a.img}-${width}.webp`;
     },
     async createArtwork(title, image: ProcessedImage) {
-      need('artwork.write');
+      need();
       const variant = image.variants.find((v) => v.width >= 480) ?? image.variants[0];
       const dataUrl = await blobToDataUrl(variant.blob);
       const art: Record_ = {
@@ -192,7 +187,7 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
       return strip(art);
     },
     async updateArtwork(id: string, patch: ArtworkPatch) {
-      need('artwork.write');
+      need();
       const a = find(id);
       if (patch.title !== undefined && !patch.title.trim() && a.status === 'published') {
         throw new AdminError('A published piece needs a title.');
@@ -201,51 +196,45 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
       save();
     },
     async setStatus(id, status) {
-      need('artwork.publish');
+      need();
       replace(id, withStatus(strip(find(id)), status));
       save();
     },
     async setFeatured(id, featured) {
-      need('artwork.publish');
+      need();
       apply((all) => withFeatured(all, id, featured));
       save();
     },
     async reorder(orderedIds) {
-      need('artwork.write');
+      need();
       apply((all) => withOrder(all, orderedIds));
       save();
     },
     async archive(id) {
-      need('artwork.archive');
+      need();
       replace(id, withStatus(strip(find(id)), 'archived'));
       save();
     },
     async restore(id) {
-      need('artwork.archive');
+      need();
       const a = find(id);
       if (a.status !== 'archived') throw new AdminError('Only archived artwork can be restored.');
       replace(id, restored(strip(a)));
       save();
     },
     async deletePermanently(id) {
-      need('artwork.deletePermanently');
+      need();
       if (find(id).status !== 'archived') throw new AdminError('Archive the artwork before deleting it permanently.');
       state.artworks = state.artworks.filter((a) => a.id !== id);
       save();
     },
 
     async getSettings() {
-      need('artwork.read');
+      need();
       return { ...state.settings };
     },
     async saveSettings(next) {
-      need('site.editBio');
-      const bookingChanged =
-        next.email !== state.settings.email ||
-        next.location !== state.settings.location ||
-        next.bookingNote !== state.settings.bookingNote ||
-        next.instagram !== state.settings.instagram;
-      if (bookingChanged) need('site.editBooking');
+      need();
       state.settings = { ...next };
       save();
     },

@@ -21,7 +21,7 @@ async function run(name, options, steps) {
 
 const flow = (mobile) => async (page, shot) => {
   await shot('1-login');
-  await page.getByRole('button', { name: 'Enter as Owner' }).click();
+  await page.getByRole('button', { name: 'Enter demo' }).click();
   await page.waitForSelector('.stats');
   await shot('2-overview', true);
   await page.goto(`${base}#/library`);

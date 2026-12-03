@@ -1,5 +1,4 @@
 export type Status = 'draft' | 'published' | 'hidden' | 'archived';
-export type Role = 'owner' | 'artist';
 
 export const STATUS_LABEL: Record<Status, string> = {
   draft: 'Draft',
@@ -38,12 +37,10 @@ export interface SiteSettings {
 export interface SessionInfo {
   userId: string;
   email: string;
-  role: Role;
 }
 
 export type AuthState =
   | { state: 'signed-out' }
-  | { state: 'set-password' }
   | { state: 'needs-mfa-enroll' }
   | { state: 'needs-mfa-verify' }
   | { state: 'no-access' }
@@ -63,12 +60,11 @@ export interface AdminStore {
 
   authState(): Promise<AuthState>;
   signIn(email: string, password: string): Promise<void>;
-  setPassword(password: string): Promise<void>;
   signOut(): Promise<void>;
   mfaEnroll(): Promise<{ qrSvg: string; secret: string }>;
   mfaVerify(code: string): Promise<void>;
-  /** Demo only: pick a mock role. Not available in the Supabase store. */
-  demoSignIn?(role: Role): Promise<void>;
+  /** Demo only. Not available in the Supabase store. */
+  demoSignIn?(): Promise<void>;
   demoReset?(): Promise<void>;
 
   listArtworks(): Promise<AdminArtwork[]>;
