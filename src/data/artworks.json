@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "source": "legacy-v1 (97384202ada9bf921037c3164cb7f39417a97574) index.html",
+  "artworks": [
+    { "id": "legacy-01", "slug": "geometric", "title": "Geometric", "file": "images/1.6.png", "status": "published", "position": 1, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-02", "slug": "famiglia", "title": "Famiglia", "file": "images/2.3.png", "status": "published", "position": 2, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-03", "slug": "abstract", "title": "Abstract", "file": "images/1.3.png", "status": "published", "position": 3, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-04", "slug": "reflections", "title": "Reflections", "file": "images/1.4.png", "status": "published", "position": 4, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-05", "slug": "meditate", "title": "Meditate", "file": "images/1.5.png", "status": "published", "position": 5, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-06", "slug": "sacred-geometry", "title": "Sacred Geometry", "file": "images/1.1.png", "status": "published", "position": 6, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-07", "slug": "patterns", "title": "Patterns", "file": "images/1.7.png", "status": "published", "position": 7, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-08", "slug": "faith", "title": "Faith", "file": "images/1.8.png", "status": "published", "position": 8, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-09", "slug": "swim", "title": "Swim", "file": "images/1.9.png", "status": "published", "position": 9, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-10", "slug": "ink-leak", "title": "Ink leak", "file": "images/2.0.png", "status": "published", "position": 10, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-11", "slug": "saint", "title": "Saint", "file": "images/2.1.png", "status": "published", "position": 11, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-12", "slug": "medusa", "title": "Medusa", "file": "images/2.2.png", "status": "published", "position": 12, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-13", "slug": "time", "title": "Time=$", "file": "images/111.jpg", "status": "published", "position": 13, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-14", "slug": "indigenous", "title": "Indigenous", "file": "images/2.4(1).png", "status": "published", "position": 14, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-15", "slug": "protector", "title": "Protector", "file": "images/2.5.png", "status": "published", "position": 15, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-16", "slug": "unreferenced-1-2", "title": null, "file": "images/1.2.png", "status": "archived", "position": 16, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-17", "slug": "unreferenced-2-6", "title": null, "file": "images/2.6.png", "status": "archived", "position": 17, "featured": false, "alt": null, "description": null, "category": null },
+    { "id": "legacy-18", "slug": "unreferenced-8", "title": null, "file": "images/8.jpg", "status": "archived", "position": 18, "featured": false, "alt": null, "description": null, "category": null }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "name": "o-z-ink",
+  "version": "2.0.0-dev",
+  "private": true,
+  "type": "module",
+  "description": "O-Z.INK tattoo portfolio (Astro migration, branch redesign/v2)",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": "^24.12.0 || ^26.0.0"
+  },
+  "scripts": {
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
+    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:parity": "PARITY=1 playwright test",
+    "images": "node scripts/optimize-images.mjs",
+    "shots": "node scripts/screenshots.mjs",
+    "verify:assets": "node scripts/verify-assets.mjs"
+  },
+  "dependencies": {
+    "astro": "7.4.13"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@playwright/test": "1.65.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,84 @@
+---
+// Faithful reproduction of legacy-v1 index.html. Visual redesign happens in a later phase.
+import { getPublishedArtworks } from '../lib/artworks';
+
+const artworks = getPublishedArtworks();
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Professional Tattoo Portfolio - Custom Ink Art">
+    <title>O-Z.INK</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Custom Cursor -->
+    <div class="custom-cursor"></div>
+    <div class="cursor-follower"></div>
+
+    <!-- Header/Hero Section -->
+    <header class="hero">
+        <div class="hero-content fade-in">
+            <h1 class="glitch" data-text="O-Z.INK">O-Z.INK</h1>
+            <p class="tagline">TATTOOS ※ ARTWORK</p>
+            <div class="scroll-indicator">
+                <span>Scroll Down</span>
+                <div class="scroll-arrow"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- About Section --> 
+    <section class="about fade-in-section">
+        <div class="container">
+            <h2 class="section-title">The Artist</h2>
+            <div class="about-content">
+                <p>Boston-born tattoo artist based in Lynn, MA. Over 15 years of experience specializing in custom work, cover-ups, black and grey, and color tattoos.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Portfolio Gallery -->
+    <section class="portfolio">
+        <div class="container">
+            <h2 class="section-title fade-in-section">Portfolio</h2>
+            <div class="gallery">
+                {artworks.map((artwork) => (
+                <div class="gallery-item fade-in-section">
+                    <div class="gallery-card">
+                        <div class="placeholder-image">
+                            <img src={artwork.file} class="placeholder-image">
+                        </div>
+                        <div class="card-overlay">
+                            <h3>{artwork.title}</h3>
+                        </div>
+                    </div>
+                </div>
+                ))}
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section class="contact fade-in-section">
+        <div class="container"> 
+            <h2 class="section-title">Book a session</h2>
+            <div class="contact-content">
+                <p>Looking to get your next tattoo? Reach out to book a consultation or to ask any questions.</p>
+                <a href="mailto:360ozink@gmail.com" class="cta-button">Contact Me</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <p>&copy; 2026 O-Z.Ink. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script is:inline src="script.js"></script>
+</body>
+</html>

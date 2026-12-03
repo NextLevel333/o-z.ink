@@ -1,0 +1,173 @@
+---
+import '../styles/global.css';
+import { getPublishedArtworks } from '../lib/artworks';
+
+const artworks = getPublishedArtworks();
+const featured = artworks[0];
+const SIZES = [480, 800, 1200];
+const srcset = (slug: string) => SIZES.map((w) => `/art/${slug}-${w}.webp ${w}w`).join(', ');
+const altFor = (a: { title: string; alt: string | null }) => a.alt ?? `${a.title}, custom tattoo artwork by O-Z.INK`;
+const num = (i: number) => String(i + 1).padStart(2, '0');
+
+const description =
+  'Boston-born tattoo artist based in Lynn, MA. Over 15 years of experience in custom work, cover-ups, black and grey, and color tattoos.';
+const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>O-Z.INK — Tattoos ※ Artwork | Lynn, MA</title>
+  <meta name="description" content={description}>
+  <meta name="theme-color" content="#07070a">
+  <link rel="canonical" href="https://o-z.ink/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="O-Z.INK — Tattoos ※ Artwork">
+  <meta property="og:description" content={description}>
+  <meta property="og:url" content="https://o-z.ink/">
+  <meta property="og:image" content="https://o-z.ink/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <script is:inline>document.documentElement.classList.add('js');</script>
+  <link rel="preload" as="image" href={`/art/${featured.slug}-800.webp`} imagesrcset={srcset(featured.slug)} imagesizes="(max-width: 760px) 70vw, 34vw" fetchpriority="high">
+</head>
+<body>
+  <a class="skip-link" href="#work">Skip to portfolio</a>
+
+  <header class="site-header">
+    <a class="wordmark" href="#top" aria-label="O-Z.INK, back to top">O-Z<span>.</span>INK</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><i></i><i></i></button>
+    <nav id="site-nav" class="nav" aria-label="Primary">
+      <a href="#work">Work</a>
+      <a href="#artist">Artist</a>
+      <a class="nav-cta" href="#book">Book a session</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-meta">
+        <p class="eyebrow">Lynn, MA <b>※</b> Boston-born</p>
+        <p class="hero-tag">Custom tattoos built to outlast trends.</p>
+        <div class="hero-actions">
+          <a class="btn solid" href="mailto:360ozink@gmail.com">Book a consultation</a>
+          <a class="link-arrow" href="#work">View the work ↓</a>
+        </div>
+      </div>
+      <figure class="hero-art">
+        <img
+          src={`/art/${featured.slug}-800.webp`}
+          srcset={srcset(featured.slug)}
+          sizes="(max-width: 760px) 70vw, 34vw"
+          width="800" height="1000"
+          alt={altFor(featured)}
+          fetchpriority="high"
+        >
+        <figcaption>01 — {featured.title}</figcaption>
+      </figure>
+      <div class="hero-title">
+        <h1 id="hero-title">O<span class="dash">-</span>Z.INK</h1>
+        <p class="eyebrow" style="margin-top:1.4rem">Tattoos <b>※</b> Artwork</p>
+      </div>
+    </section>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        {[0, 1].map(() => (
+          <>
+            {services.map((s) => <span>{s}<i>※</i></span>)}
+            {services.map((s) => <span>{s}<i>※</i></span>)}
+          </>
+        ))}
+      </div>
+    </div>
+
+    <section id="work" class="section" aria-labelledby="work-title">
+      <div class="section-head reveal">
+        <h2 id="work-title">Selected <em>work</em></h2>
+        <p class="eyebrow">{artworks.length} pieces <b>※</b> tap to view</p>
+      </div>
+      <div class="work-grid">
+        {artworks.map((a, i) => (
+          <article class="piece reveal">
+            <button
+              type="button"
+              data-piece
+              data-full={`/art/${a.slug}-1200.webp`}
+              data-title={a.title}
+              data-alt={altFor(a)}
+              aria-label={`View ${a.title} full screen`}
+            >
+              <div class="piece-img">
+                <img
+                  src={`/art/${a.slug}-800.webp`}
+                  srcset={srcset(a.slug)}
+                  sizes="(max-width: 760px) 83vw, 42vw"
+                  width="800" height="1000"
+                  alt={altFor(a)}
+                  loading={i < 2 ? 'eager' : 'lazy'}
+                  decoding="async"
+                >
+              </div>
+              <div class="piece-cap"><h3>{a.title}</h3><span>{num(i)}</span></div>
+            </button>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section id="artist" class="section artist" aria-labelledby="artist-title">
+      <div class="section-head reveal">
+        <h2 id="artist-title">The <em>artist</em></h2>
+        <p class="eyebrow">O-Z.INK</p>
+      </div>
+      <div class="artist-grid">
+        <p class="artist-lead reveal">
+          Boston-born tattoo artist based in Lynn, MA. Over 15 years of experience specializing in <em>custom work</em>, cover-ups, black and grey, and color tattoos.
+        </p>
+        <div class="artist-facts reveal">
+          <div class="fact"><strong>15+</strong><span>Years of experience</span></div>
+          <div class="fact"><strong>Lynn, MA</strong><span>Based in</span></div>
+        </div>
+        <ul class="specialties reveal" aria-label="Specialties">
+          {services.map((s) => <li>{s}</li>)}
+        </ul>
+      </div>
+    </section>
+
+    <section id="book" class="section book" aria-labelledby="book-title">
+      <p class="eyebrow reveal">Consultations <b>※</b> Questions</p>
+      <h2 id="book-title" class="reveal" style="margin-top:1.4rem">Book a <em>session</em></h2>
+      <p class="reveal">Looking to get your next tattoo? Reach out to book a consultation or to ask any questions.</p>
+      <a class="btn solid reveal" href="mailto:360ozink@gmail.com">Contact me</a>
+      <a class="book-mail reveal" href="mailto:360ozink@gmail.com">360ozink@gmail.com</a>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a class="wordmark" href="#top">O-Z<span>.</span>INK</a>
+    <p>Tattoos ※ Artwork</p>
+    <p>&copy; 2026 O-Z.Ink. All rights reserved.</p>
+  </footer>
+
+  <dialog id="lightbox" class="lightbox" aria-label="Artwork viewer">
+    <div class="lb-top">
+      <span class="lb-count" aria-live="polite"></span>
+      <button class="lb-btn lb-close" type="button" aria-label="Close viewer">✕</button>
+    </div>
+    <div class="lb-stage">
+      <button class="lb-btn lb-nav lb-prev" type="button" aria-label="Previous artwork">←</button>
+      <img alt="" decoding="async">
+      <button class="lb-btn lb-nav lb-next" type="button" aria-label="Next artwork">→</button>
+    </div>
+    <div class="lb-bottom">
+      <span class="lb-title"></span>
+      <span class="lb-hint">Swipe to browse</span>
+    </div>
+  </dialog>
+
+  <script>
+    import '../scripts/site.ts';
+  </script>
+</body>
+</html>
