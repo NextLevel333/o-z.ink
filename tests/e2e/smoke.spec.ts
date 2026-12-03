@@ -93,3 +93,25 @@ test.describe('mobile', () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
+
+// Admin dashboard (demo mode). Run after `npm run build:preview`; on a default build it only checks the locked page.
+test('admin: unconfigured build is locked, demo build supports the core flow', async ({ page }) => {
+  await page.goto(`${URL}admin/`);
+  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(1);
+  if (await page.getByText('Not configured').count()) return;
+
+  await page.getByRole('button', { name: 'Enter as Artist' }).click();
+  await expect(page.getByRole('heading', { name: /Your studio/ })).toBeVisible();
+  await page.getByRole('link', { name: /Artwork/ }).first().click();
+  const rows = page.locator('#list .row');
+  await expect(rows.first()).toBeVisible();
+  const first = await rows.first().locator('b').textContent();
+  await rows.first().getByRole('button', { name: /Move .* down/ }).click();
+  await expect(rows.nth(1).locator('b')).toHaveText(first!);
+  await page.locator('#search').fill('zzzz-nothing');
+  await expect(page.getByText('No artwork matches')).toBeVisible();
+
+  await page.getByRole('link', { name: /Site info/ }).first().click();
+  await expect(page.locator('input[name="email"]')).toBeDisabled();
+  await expect(page.locator('textarea[name="bio"]')).toBeEnabled();
+});

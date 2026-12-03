@@ -3,6 +3,7 @@ import '../styles/global.css';
 import { getPublishedArtworks } from '../lib/artworks';
 
 const artworks = getPublishedArtworks();
+const live = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBLIC_SUPABASE_ANON_KEY);
 const featured = artworks[0];
 const SIZES = [480, 800, 1200];
 const srcset = (slug: string) => SIZES.map((w) => `/art/${slug}-${w}.webp ${w}w`).join(', ');
@@ -29,7 +30,7 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
   <meta property="og:image" content="https://o-z.ink/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <script is:inline>document.documentElement.classList.add('js');</script>
-  <link rel="preload" as="image" href={`/art/${featured.slug}-800.webp`} imagesrcset={srcset(featured.slug)} imagesizes="(max-width: 760px) 70vw, 34vw" fetchpriority="high">
+  {!live && <link rel="preload" as="image" href={`/art/${featured.slug}-800.webp`} imagesrcset={srcset(featured.slug)} imagesizes="(max-width: 760px) 70vw, 34vw" fetchpriority="high" />}
 </head>
 <body>
   <a class="skip-link" href="#work">Skip to portfolio</a>
@@ -54,7 +55,7 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
           <a class="link-arrow" href="#work">View the work ↓</a>
         </div>
       </div>
-      <figure class="hero-art">
+      <figure class="hero-art" id="hero-art" hidden={live}>
         <img
           src={`/art/${featured.slug}-800.webp`}
           srcset={srcset(featured.slug)}
@@ -87,8 +88,8 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
         <h2 id="work-title">Selected <em>work</em></h2>
         <p class="eyebrow">{artworks.length} pieces <b>※</b> tap to view</p>
       </div>
-      <div class="work-grid">
-        {artworks.map((a, i) => (
+      <div class="work-grid" id="work-grid" data-live={live ? "true" : undefined} data-supabase-url={live ? import.meta.env.PUBLIC_SUPABASE_URL : undefined} data-supabase-key={live ? import.meta.env.PUBLIC_SUPABASE_ANON_KEY : undefined}>
+        {!live && artworks.map((a, i) => (
           <article class="piece reveal">
             <button
               type="button"
@@ -114,6 +115,7 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
           </article>
         ))}
       </div>
+      {live && <p class="eyebrow" id="work-status" role="status" hidden>The gallery is temporarily unavailable. Please check back soon.</p>}
     </section>
 
     <section id="artist" class="section artist" aria-labelledby="artist-title">
@@ -168,6 +170,7 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
 
   <script>
     import '../scripts/site.ts';
+    import '../scripts/live-gallery.ts';
   </script>
 </body>
 </html>

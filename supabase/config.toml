@@ -1,0 +1,25 @@
+# Local Supabase CLI settings (`supabase start`). The hosted project needs the same values set in
+# Dashboard → Authentication. See docs/ADMIN.md.
+project_id = "o-z-ink"
+
+[auth]
+enable_signup = false                  # invite-only
+enable_anonymous_sign_ins = false
+site_url = "http://127.0.0.1:4321/admin/"
+additional_redirect_urls = ["http://127.0.0.1:4321/admin/"]
+minimum_password_length = 12
+password_requirements = "lower_upper_letters_digits"
+
+[auth.email]
+enable_signup = false
+enable_confirmations = true
+double_confirm_changes = true
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[auth.rate_limit]
+sign_in_sign_ups = 30
+email_sent = 4
+token_verifications = 30

@@ -49,7 +49,8 @@ const box = document.querySelector<HTMLDialogElement>('#lightbox')!;
 const boxImg = box.querySelector<HTMLImageElement>('.lb-stage img')!;
 const boxTitle = box.querySelector<HTMLElement>('.lb-title')!;
 const boxCount = box.querySelector<HTMLElement>('.lb-count')!;
-const pieces = [...document.querySelectorAll<HTMLButtonElement>('[data-piece]')];
+const pieceList = () => [...document.querySelectorAll<HTMLButtonElement>('[data-piece]')];
+let pieces = pieceList();
 let index = 0;
 let lastFocus: HTMLElement | null = null;
 
@@ -89,7 +90,13 @@ box.addEventListener('close', () => {
   lastFocus?.focus({ preventScroll: true });
 });
 
-pieces.forEach((btn, i) => btn.addEventListener('click', () => open(i, btn)));
+// Delegated so live-rendered pieces work too.
+document.addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-piece]');
+  if (!btn) return;
+  pieces = pieceList();
+  open(pieces.indexOf(btn), btn);
+});
 box.querySelector('.lb-close')!.addEventListener('click', close);
 box.querySelector('.lb-prev')!.addEventListener('click', () => show(index - 1));
 box.querySelector('.lb-next')!.addEventListener('click', () => show(index + 1));
