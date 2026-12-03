@@ -1,12 +1,14 @@
-/* O-Z.INK — ink black, bone white, restrained ultraviolet. */
+/* o-z.ink — pure black, pure white. Wordmark: Manufacturing Consent (OFL-1.1), self-hosted. */
+@font-face { font-family: 'Manufacturing Consent'; src: url('/fonts/manufacturing-consent-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
 :root {
-  --ink: #07070a;
-  --graphite: #111116;
-  --line: rgba(236, 231, 220, 0.14);
-  --bone: #ece7dc;
-  --bone-dim: #a8a499;
-  --violet: #8b5cf6;
-  --violet-soft: #b9a1ff;
+  --ink: #000;
+  --graphite: #0c0c0c;
+  --line: rgba(255, 255, 255, 0.16);
+  --bone: #fff;
+  --bone-dim: #a6a6a6;
+  --violet: #fff;
+  --violet-soft: #d9d9d9;
+  --brand: 'Manufacturing Consent', 'Iowan Old Style', Georgia, serif;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
   --sans: 'Helvetica Neue', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
@@ -37,11 +39,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 .skip-link:focus { top: 1rem; }
 
-/* Film grain: one small static tile, no animation cost. */
-body::after {
-  content: ''; position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: 0.07;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
 
 .eyebrow {
   font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.22em;
@@ -60,8 +57,7 @@ body::after {
   background: rgba(7, 7, 10, 0.78); backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--line);
 }
-.wordmark { position: relative; z-index: 70; font-family: var(--sans); font-weight: 800; letter-spacing: 0.14em; font-size: 1rem; }
-.wordmark span { color: var(--violet-soft); }
+.wordmark { position: relative; z-index: 70; font-family: var(--brand); font-weight: 400; letter-spacing: 0.02em; font-size: 1.7rem; line-height: 1; text-transform: none; color: #fff; }
 .nav { display: flex; gap: 2.4rem; align-items: center; }
 .nav a {
   font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.2em; text-transform: uppercase;
@@ -97,7 +93,7 @@ body::after {
 }
 .hero::before {
   content: ''; position: absolute; z-index: -2; top: -20%; right: -10%; width: 70vw; height: 70vw;
-  background: radial-gradient(closest-side, rgba(139, 92, 246, 0.2), transparent 70%);
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.06), transparent 70%);
 }
 .hero-meta { grid-column: 1 / 7; grid-row: 1; display: grid; gap: 0.9rem; align-content: start; }
 .hero-tag { font-family: var(--serif); font-style: italic; font-size: clamp(1.4rem, 2.6vw, 2.3rem); color: var(--bone); max-width: 18ch; line-height: 1.2; margin-top: 0.6rem; }
@@ -114,10 +110,9 @@ body::after {
 }
 .hero-title { grid-column: 1 / -1; grid-row: 3; align-self: end; }
 .hero h1 {
-  font-family: var(--sans); font-weight: 800; line-height: 0.82; letter-spacing: -0.045em;
-  font-size: clamp(3.6rem, 17.2vw, 17rem); text-transform: uppercase; mix-blend-mode: difference; white-space: nowrap;
+  font-family: var(--brand); font-weight: 400; line-height: 0.9; letter-spacing: 0;
+  font-size: clamp(4rem, 19vw, 19rem); text-transform: none; color: #fff; white-space: nowrap;
 }
-.hero h1 .dash { color: var(--violet); }
 
 .btn {
   display: inline-flex; align-items: center; gap: 0.8rem; padding: 1rem 1.7rem;
@@ -142,7 +137,7 @@ body::after {
   .hero-actions .btn { padding: 0.85rem 1.3rem; font-size: 0.72rem; }
   .hero-art { grid-column: 2 / -1; grid-row: 3; height: auto; margin: 1.8rem 0 2.2rem; justify-self: stretch; }
   .hero-art figcaption { top: auto; bottom: -1.7rem; }
-  .hero h1 { font-size: 26.5vw; }
+  .hero h1 { font-size: 32vw; }
 }
 
 /* ===== Ticker ===== */
@@ -198,7 +193,7 @@ body::after {
 
 /* ===== Book ===== */
 .book { position: relative; overflow: hidden; isolation: isolate; }
-.book::before { content: '※'; position: absolute; z-index: -1; right: -4vw; top: 50%; transform: translateY(-50%); font-size: clamp(18rem, 42vw, 46rem); line-height: 1; color: rgba(139, 92, 246, 0.08); font-family: var(--serif); }
+.book::before { content: '※'; position: absolute; z-index: -1; right: -4vw; top: 50%; transform: translateY(-50%); font-size: clamp(18rem, 42vw, 46rem); line-height: 1; color: rgba(255, 255, 255, 0.04); font-family: var(--serif); }
 .book h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(3rem, 10vw, 9rem); line-height: 0.92; letter-spacing: -0.03em; max-width: 12ch; }
 .book h2 em { color: var(--violet-soft); }
 .book p { max-width: 44ch; margin: 2rem 0 2.4rem; color: var(--bone-dim); font-size: 1.1rem; }

@@ -18,7 +18,7 @@ test.afterEach(async ({ page }) => {
 test('hero, booking links and SEO basics', async ({ page }) => {
   await page.goto(URL);
   await expect(page).toHaveTitle(/O-Z\.INK/);
-  await expect(page.locator('h1')).toContainText('INK');
+  await expect(page.locator('h1')).toHaveText('o-z.ink');
   await expect(page.locator(`a[href="${MAIL}"]`).first()).toBeVisible();
   expect(await page.locator(`a[href="${MAIL}"]`).count()).toBeGreaterThanOrEqual(2);
   await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);

@@ -48,7 +48,7 @@ async function start() {
   } else if (import.meta.env.PUBLIC_ADMIN_DEMO === 'true') {
     store = (await import('./mock-store')).createMockStore();
   } else {
-    root.innerHTML = `<div class="auth"><div class="auth-card"><p class="eyebrow">O-Z.INK admin</p><h1>Not <em>configured</em></h1>
+    root.innerHTML = `<div class="auth"><div class="auth-card"><p class="eyebrow">o-z.ink admin</p><h1>Not <em>configured</em></h1>
       <p class="hint">This build has no backend connection. Set PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_ANON_KEY (see docs/ADMIN.md).</p></div></div>`;
     return;
   }
@@ -93,7 +93,7 @@ const demoBar = () =>
     : '';
 
 const card = (inner: string) =>
-  `${demoBar()}<main class="auth"><div class="auth-card"><div class="mark">O-Z<i>.</i>INK</div>${inner}</div></main>`;
+  `${demoBar()}<main class="auth"><div class="auth-card"><div class="mark">o-z.ink</div>${inner}</div></main>`;
 
 async function renderAuth(s: AuthState, error = '') {
   const err = `<p class="form-error" role="alert" id="form-error">${esc(error)}</p>`;
@@ -157,7 +157,7 @@ function renderShell() {
   ).join('');
   root.innerHTML = `${demoBar()}
     <div class="shell">
-      <aside class="side"><div class="mark">O-Z<i>.</i>INK</div>
+      <aside class="side"><div class="mark">o-z.ink</div>
         <nav class="nav" aria-label="Dashboard">${nav}</nav>
         <div class="side-foot">
           <span>${esc(session.email)}</span>
@@ -166,7 +166,7 @@ function renderShell() {
         </div>
       </aside>
       <div>
-        <header class="topbar"><div class="mark">O-Z<i>.</i>INK</div>
+        <header class="topbar"><div class="mark">o-z.ink</div>
           <span><a href="${SITE}" target="_blank" rel="noopener" class="hint">Site ↗</a> <button class="btn quiet" data-act="signout" type="button" style="min-height:36px;padding:0 .5rem">Sign out</button></span></header>
         <main class="main" id="main" tabindex="-1">${renderView()}</main>
       </div>
