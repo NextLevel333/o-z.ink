@@ -14,8 +14,7 @@ import {
  * storage policies (supabase/migrations). Never put a service-role key anywhere in this codebase.
  */
 
-const PRIVATE = 'artwork-private';
-const PUBLIC = 'artwork-public';
+const BUCKET = 'artwork';
 const WIDTHS = [480, 800, 1200] as const;
 const SIGNED_SECONDS = 3600;
 
@@ -40,31 +39,12 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
   });
   let factorId: string | null = null;
 
-  const publicPaths = (id: string) => WIDTHS.map((w) => `${id}/${w}.webp`);
-
-  async function removePublic(id: string) {
-    const { error } = await db.storage.from(PUBLIC).remove(publicPaths(id));
-    if (error) fail(error, 'Could not remove the public copy.');
-  }
-
-  async function copyToPublic(id: string) {
-    await db.storage.from(PUBLIC).remove(publicPaths(id)); // replace any stale copy
-    const done: string[] = [];
-    for (const w of WIDTHS) {
-      const path = `${id}/${w}.webp`;
-      const { error } = await db.storage.from(PRIVATE).copy(path, path, { destinationBucket: PUBLIC });
-      if (error) {
-        if (done.length) await db.storage.from(PUBLIC).remove(done);
-        fail(error, 'Could not publish the image files.');
-      }
-      done.push(path);
-    }
-  }
+  const allPaths = (id: string) => [`${id}/master.webp`, ...WIDTHS.map((w) => `${id}/${w}.webp`)];
 
   async function signedMap(paths: string[]): Promise<Map<string, string>> {
     const map = new Map<string, string>();
     if (!paths.length) return map;
-    const { data, error } = await db.storage.from(PRIVATE).createSignedUrls(paths, SIGNED_SECONDS);
+    const { data, error } = await db.storage.from(BUCKET).createSignedUrls(paths, SIGNED_SECONDS);
     if (error) fail(error, 'Could not load images.');
     for (const item of data ?? []) if (item.path && item.signedUrl) map.set(item.path, item.signedUrl);
     return map;
@@ -164,10 +144,10 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
 
       const uploads: [string, Blob][] = [[`${row.id}/master.webp`, image.master], ...image.variants.map((v): [string, Blob] => [`${row.id}/${v.width}.webp`, v.blob])];
       for (const [path, blob] of uploads) {
-        const { error: upErr } = await db.storage.from(PRIVATE).upload(path, blob, { contentType: 'image/webp', upsert: false });
+        const { error: upErr } = await db.storage.from(BUCKET).upload(path, blob, { contentType: 'image/webp', upsert: false });
         if (upErr) {
           // Roll back so no half-created record is left behind.
-          await db.storage.from(PRIVATE).remove(uploads.map(([p]) => p));
+          await db.storage.from(BUCKET).remove(uploads.map(([p]) => p));
           await db.from('artworks').delete().eq('id', row.id);
           return fail(upErr, 'Upload failed.');
         }
@@ -183,20 +163,10 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
       await patchRow(id, values);
     },
 
+    // Visibility is decided by the database row alone: storage policies only let visitors sign URLs for
+    // published artwork, so no file copying or deleting is involved and there is nothing to half-finish.
     async setStatus(id, status) {
-      if (status === 'published') {
-        await copyToPublic(id);
-        try {
-          await patchRow(id, { status });
-        } catch (e) {
-          await removePublic(id).catch(() => undefined);
-          throw e;
-        }
-        return;
-      }
-      // Unpublishing: make the row non-public first, then remove the files.
-      await patchRow(id, { status, featured: false });
-      await removePublic(id);
+      await patchRow(id, status === 'published' ? { status } : { status, featured: false });
     },
     async setFeatured(id, featured) {
       if (featured) await db.from('artworks').update({ featured: false }).eq('featured', true);
@@ -209,7 +179,6 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
 
     async archive(id) {
       await patchRow(id, { status: 'archived', featured: false });
-      await removePublic(id);
     },
     async restore(id) {
       await patchRow(id, { status: 'draft' }); // never republishes automatically
@@ -218,8 +187,9 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
       const { data, error } = await db.from('artworks').delete().eq('id', id).select('id');
       if (error) fail(error, 'Could not delete.');
       if (!data?.length) throw new AdminError('Only archived artwork can be deleted.');
-      await db.storage.from(PRIVATE).remove([`${id}/master.webp`, ...publicPaths(id)]);
-      await removePublic(id).catch(() => undefined);
+      // Files are private once the row is gone, so a failed cleanup leaves only inaccessible orphans.
+      const { error: rmErr } = await db.storage.from(BUCKET).remove(allPaths(id));
+      if (rmErr) throw new AdminError('Deleted, but some stored files could not be removed. They are not accessible.');
     },
 
     async getSettings(): Promise<SiteSettings> {

@@ -10,6 +10,7 @@ interface Row {
 }
 
 const SIZES = [480, 800, 1200];
+const SIGN_SECONDS = 3600;
 
 if (grid?.dataset.live === 'true') void load(grid);
 
@@ -24,9 +25,25 @@ async function load(el: HTMLElement) {
       cache: 'no-store',
     });
     if (!res.ok) throw new Error(String(res.status));
-    const rows = (await res.json()) as Row[];
+    let rows = (await res.json()) as Row[];
     if (!Array.isArray(rows)) throw new Error('bad payload');
-    const img = (id: string, w: number) => `${base}/storage/v1/object/public/artwork-public/${id}/${w}.webp`;
+    // Images live in a private bucket. Storage policy only signs published artwork, so unpublished
+    // work can never receive a new URL. Links expire after SIGN_SECONDS (see docs/ADMIN.md).
+    const paths = rows.flatMap((r) => SIZES.map((w) => `${r.id}/${w}.webp`));
+    const urls = new Map<string, string>();
+    if (paths.length) {
+      const sign = await fetch(`${base}/storage/v1/object/sign/artwork`, {
+        method: 'POST',
+        headers: { apikey: key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expiresIn: SIGN_SECONDS, paths }),
+        cache: 'no-store',
+      });
+      if (!sign.ok) throw new Error(String(sign.status));
+      const signed = (await sign.json()) as { path?: string; signedURL?: string | null; error?: string | null }[];
+      for (const s of signed) if (s.path && s.signedURL && !s.error) urls.set(s.path, `${base}/storage/v1${s.signedURL}`);
+    }
+    const img = (id: string, w: number) => urls.get(`${id}/${w}.webp`) ?? '';
+    rows = rows.filter((r) => img(r.id, 800) && img(r.id, 1200));
     el.replaceChildren(
       ...rows.map((r, i) => {
         const alt = r.alt_text || `${r.title}, custom tattoo artwork by O-Z.INK`;
@@ -43,7 +60,7 @@ async function load(el: HTMLElement) {
         wrap.className = 'piece-img';
         const im = document.createElement('img');
         im.src = img(r.id, 800);
-        im.srcset = SIZES.map((w) => `${img(r.id, w)} ${w}w`).join(', ');
+        im.srcset = SIZES.filter((w) => img(r.id, w)).map((w) => `${img(r.id, w)} ${w}w`).join(', ');
         im.sizes = '(max-width: 760px) 83vw, 42vw';
         im.width = 800;
         im.height = 1000;
@@ -68,7 +85,7 @@ async function load(el: HTMLElement) {
     if (rows[0] && hero) {
       const hi = hero.querySelector('img')!;
       hi.src = img(rows[0].id, 800);
-      hi.srcset = SIZES.map((w) => `${img(rows[0].id, w)} ${w}w`).join(', ');
+      hi.srcset = SIZES.filter((w) => img(rows[0].id, w)).map((w) => `${img(rows[0].id, w)} ${w}w`).join(', ');
       hi.alt = rows[0].alt_text || `${rows[0].title}, custom tattoo artwork by O-Z.INK`;
       hero.querySelector('figcaption')!.textContent = `01 — ${rows[0].title}`;
       hero.hidden = false;

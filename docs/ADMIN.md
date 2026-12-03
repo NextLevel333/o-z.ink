@@ -40,7 +40,7 @@ Only the anon key is ever in the browser. The service-role key must never be pla
 
 ## Behaviour
 
-- New uploads are drafts. Publishing copies the optimized derivatives to the public bucket; hide/archive/draft update the row first and then remove the public files.
+- New uploads are drafts. All images live in one private bucket, `artwork`. Publishing, hiding, archiving and unpublishing only change the database row; no files are copied or deleted, so there is nothing to half-finish or retry.
 - If the database is unreachable the live gallery shows an "unavailable" message. It never falls back to static or cached work.
 - Uploads are resized, orientation-corrected, re-encoded as WebP and stripped of metadata in the browser. HEIC works where the browser can decode it; otherwise the dashboard explains how to convert.
 
@@ -50,6 +50,23 @@ Only the anon key is ever in the browser. The service-role key must never be pla
 - Test camera and HEIC on your own iPhone/Android.
 - GitHub Pages cannot set security headers; consider a separate admin host (e.g. `admin.o-z.ink`) if headers matter.
 - Back up the database and bucket periodically (Supabase dashboard).
-- A CDN may serve a removed public image briefly.
+- Visitors get images through short-lived signed URLs, created only for published artwork (`is_published_image()` storage policy). Hiding or archiving artwork stops new URLs immediately, but URLs already issued keep working until they expire (up to 1 hour, `SIGN_SECONDS` in `live-gallery.ts`), and a browser or CDN that already downloaded an image may keep showing it. A visitor who saved a URL can reuse it for that hour; to cut it short, reduce `SIGN_SECONDS`.
+- Because every page load signs fresh URLs, browsers cannot reuse cached images between visits (a performance trade-off for privacy).
+- Failure recovery: a failed import or upload leaves a private draft; re-running the import resumes it. A failed permanent delete leaves only private, inaccessible orphan files that can be removed in the Supabase Storage UI.
 - Original `images/` remain in the public repo history.
 - The tagline is provisional until the artist approves it.
+
+## Running the migration manually
+
+1. Supabase dashboard → **SQL Editor** → **New query**.
+2. Paste the whole of `supabase/migrations/20261203000000_init_admin.sql` and click **Run**. It is one transaction and safe to re-run.
+3. Register the single administrator (Authentication → Users → copy the user's UUID), in a new query:
+   `insert into public.admin (user_id) values ('PASTE-USER-UUID-HERE');`
+4. Verify: Table Editor shows `admin`, `artworks`, `site_settings` with RLS enabled; Storage shows one **private** bucket, `artwork`.
+
+The project has automatic API grants disabled, so the migration grants explicitly: `authenticated` gets only select/delete on `artworks` plus column-limited insert/update, and select plus column-limited update on `site_settings`. `anon` can only select the `public_artworks` and `public_site_settings` views. Every policy requires `is_admin()` (the one registered user **and** an `aal2` session).
+
+## Importing the 15 existing artworks (after the migration)
+
+`npm run import:artworks -- --dry-run` validates local files only (no network, no credentials).
+The real import (`npm run import:artworks`) needs `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_ANON_KEY`, then prompts for your email, password (hidden) and authenticator code. No service-role key is used; all writes pass through RLS. It is idempotent via `legacy_id`.

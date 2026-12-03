@@ -19,7 +19,8 @@
     "test:parity": "PARITY=1 playwright test",
     "images": "node scripts/optimize-images.mjs",
     "shots": "node scripts/screenshots.mjs",
-    "verify:assets": "node scripts/verify-assets.mjs"
+    "verify:assets": "node scripts/verify-assets.mjs",
+    "import:artworks": "node scripts/import-artworks.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

@@ -67,9 +67,35 @@ describe('database policy (static checks)', () => {
   });
   it('allows exactly one administrator and no client access to that table', () => {
     expect(sql).toMatch(/singleton boolean primary key default true check \(singleton\)/i);
-    expect(sql).toMatch(/revoke all on public\.admin from anon, authenticated/i);
+    expect(sql).toMatch(/revoke all on public\.admin from public, anon, authenticated/i);
     expect(sql).not.toMatch(/create policy[^;]*on public\.admin/i);
     expect(sql).not.toMatch(/app_role|profiles|is_owner/i);
+  });
+  it('grants authenticated only explicit minimum privileges and anon only the two views', () => {
+    expect(sql).toMatch(/grant select, delete on public\.artworks to authenticated/i);
+    expect(sql).toMatch(/grant update \(bio, email, location, booking_note, instagram\) on public\.site_settings to authenticated/i);
+    expect(sql).toMatch(/grant select on public\.public_artworks, public\.public_site_settings to anon, authenticated/i);
+    expect(sql).not.toMatch(/^grant[^;]*public\.(artworks|site_settings|admin)\b[^;]*to anon/im);
+    expect(sql).not.toMatch(/grant (all|insert|update)[^(;]* on public\.(artworks|site_settings)/i);
+  });
+  it('uses one private bucket; visitors can only read derivatives of published artwork', () => {
+    expect(sql).not.toMatch(/artwork-public|'artwork-private'/);
+    expect(sql).toMatch(/\('artwork', 'artwork', false,/);
+    expect(sql).toMatch(/\(master\|480\|800\|1200\)\\\.webp/);
+    expect(sql).toMatch(/create policy artwork_admin on storage\.objects for all to authenticated[\s\S]*?public\.is_admin\(\)/);
+    const read = sql.match(/create policy artwork_published_read[^;]*;/)?.[0] ?? '';
+    expect(read).toMatch(/for select to anon, authenticated/);
+    expect(read).toMatch(/is_published_image\(name\)/);
+    const fn = sql.match(/function public\.is_published_image[\s\S]*?\$\$;/)?.[0] ?? '';
+    expect(fn).toMatch(/\(480\|800\|1200\)/);
+    expect(fn).not.toMatch(/master/);
+    expect(fn).toMatch(/status = 'published'/);
+  });
+  it('stores no public copies: no public bucket access in app code', () => {
+    const store = readFileSync('src/admin/supabase-store.ts', 'utf8');
+    const gallery = readFileSync('src/scripts/live-gallery.ts', 'utf8');
+    expect(store + gallery).not.toMatch(/artwork-public|object\/public|destinationBucket/);
+    expect(gallery).toMatch(/object\/sign\/artwork/);
   });
   it('public view exposes only published work', () => {
     expect(sql).toMatch(/public_artworks[\s\S]*?status\s*=\s*'published'/i);
