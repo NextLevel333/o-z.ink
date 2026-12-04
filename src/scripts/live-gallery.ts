@@ -49,7 +49,11 @@ async function load(el: HTMLElement) {
     }
     const img = (id: string, w: number) => urls.get(`${id}/${w}.webp`) ?? '';
     const videoSrc = (r: Row) => urls.get(`${r.id}/video.${r.video_ext}`) ?? '';
-    rows = rows.filter((r) => img(r.id, 800) && img(r.id, 1200) && (!isVideo(r) || videoSrc(r)));
+    // Variants are never upscaled, so small sources (e.g. a 720px-wide portrait video) have no 800/1200 file.
+    const pick = (id: string, ...order: number[]) => order.map((w) => img(id, w)).find(Boolean) ?? '';
+    const mid = (id: string) => pick(id, 800, 1200, 480);
+    const full = (id: string) => pick(id, 1200, 800, 480);
+    rows = rows.filter((r) => mid(r.id) && (!isVideo(r) || videoSrc(r)));
     el.replaceChildren(
       ...rows.map((r, i) => {
         const alt = r.alt_text || `${r.title}, custom tattoo artwork by O-Z.INK`;
@@ -58,7 +62,7 @@ async function load(el: HTMLElement) {
         const b = document.createElement('button');
         b.type = 'button';
         b.dataset.piece = '';
-        b.dataset.full = img(r.id, 1200);
+        b.dataset.full = full(r.id);
         b.dataset.title = r.title;
         b.dataset.alt = alt;
         if (isVideo(r)) {
@@ -69,7 +73,7 @@ async function load(el: HTMLElement) {
         const wrap = document.createElement('div');
         wrap.className = 'piece-img';
         const im = document.createElement('img');
-        im.src = img(r.id, 800);
+        im.src = mid(r.id);
         im.srcset = SIZES.filter((w) => img(r.id, w)).map((w) => `${img(r.id, w)} ${w}w`).join(', ');
         im.sizes = '(max-width: 760px) 83vw, 42vw';
         im.width = 800;
@@ -90,7 +94,7 @@ async function load(el: HTMLElement) {
           v.preload = 'none';
           v.tabIndex = -1;
           v.setAttribute('aria-hidden', 'true');
-          v.poster = img(r.id, 800);
+          v.poster = mid(r.id);
           const badge = document.createElement('span');
           badge.className = 'piece-badge';
           badge.textContent = '▶ video';
@@ -113,7 +117,7 @@ async function load(el: HTMLElement) {
     if (count) count.innerHTML = `${rows.length} pieces <b>※</b> tap to view`;
     if (rows[0] && hero) {
       const hi = hero.querySelector('img')!;
-      hi.src = img(rows[0].id, 800);
+      hi.src = mid(rows[0].id);
       hi.srcset = SIZES.filter((w) => img(rows[0].id, w)).map((w) => `${img(rows[0].id, w)} ${w}w`).join(', ');
       hi.alt = rows[0].alt_text || `${rows[0].title}, custom tattoo artwork by O-Z.INK`;
       hero.querySelector('figcaption')!.textContent = `01 — ${rows[0].title}`;
