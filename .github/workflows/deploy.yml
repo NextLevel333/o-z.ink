@@ -26,6 +26,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # unit tests read the legacy-v1 branch
+      - name: Make the legacy-v1 backup branch available to tests
+        run: git branch legacy-v1 origin/legacy-v1
       - uses: actions/setup-node@v4
         with:
           node-version: 24
