@@ -1,7 +1,8 @@
 import { ACCEPT, HEIC_HELP, processImage, validateFile } from './image';
+import { VIDEO_ACCEPT, VIDEO_HELP, isVideoFile, processVideo } from './video';
 import { isPlausibleSupabaseKey } from './auth-errors';
 import { LEGACY_COUNT } from './legacy-import';
-import { STATUS_LABEL, type AdminArtwork, type AdminStore, type AuthState, type SessionInfo, type SiteSettings, type Status } from './types';
+import { STATUS_LABEL, type AdminArtwork, type ArtworkPatch, type AdminStore, type AuthState, type SessionInfo, type SiteSettings, type Status } from './types';
 
 const root = document.getElementById('admin-root') as HTMLElement;
 const SITE = '/';
@@ -276,7 +277,7 @@ function renderList() {
         ${drag ? '<span class="handle" data-handle aria-hidden="true" title="Drag to reorder">⠿</span>' : ''}
         <button class="open" type="button" data-act="open" data-id="${id}" aria-label="Edit ${title}">
           <img class="thumb" src="${esc(a.thumbUrl)}" alt="" loading="lazy" decoding="async">
-          <span class="meta"><b>${title}</b><span class="line"><span class="badge ${a.status}">${STATUS_LABEL[a.status]}</span>${a.featured ? '<span class="star" title="Featured">★ Featured</span>' : ''}</span></span>
+          <span class="meta"><b>${title}</b><span class="line"><span class="badge ${a.status}">${STATUS_LABEL[a.status]}</span>${a.kind === 'video' ? '<span class="kind" title="Video">▶ Video</span>' : ''}${a.featured ? '<span class="star" title="Featured">★ Featured</span>' : ''}</span></span>
         </button>
         ${drag ? `<span class="ctl"><button class="icon-btn" type="button" data-act="up" data-id="${id}" aria-label="Move ${title} up" ${i === 0 ? 'disabled' : ''}>↑</button><button class="icon-btn" type="button" data-act="down" data-id="${id}" aria-label="Move ${title} down" ${i === items.length - 1 ? 'disabled' : ''}>↓</button></span>` : ''}
       </li>`;
@@ -285,19 +286,22 @@ function renderList() {
 }
 
 function uploadHtml() {
-  return `<div class="page-head"><p class="eyebrow">New artwork</p><h1>Upload <em>photos</em></h1>
-    <p class="hint">Photos are resized, compressed and stripped of location data automatically. New uploads start as drafts, so nothing goes live until you publish.</p></div>
+  return `<div class="page-head"><p class="eyebrow">New artwork</p><h1>Upload <em>photos &amp; videos</em></h1>
+    <p class="hint">Photos are resized, compressed and stripped of location data automatically. Videos (up to 60 seconds) are checked, given a thumbnail and compressed to 1080p / 25 MB when needed. New uploads start as drafts, so nothing goes live until you publish.</p></div>
     <div class="drop" id="drop">
-      <p>Drop photos here, or:</p>
+      <p>Drop photos or videos here, or:</p>
       <div class="actions" style="margin:0;justify-content:center">
-        <button class="btn primary" type="button" data-act="pick-lib">Choose photos</button>
+        <button class="btn primary" type="button" data-act="pick-lib">Choose photos or videos</button>
         <button class="btn" type="button" data-act="pick-cam">Take a photo</button>
+        <button class="btn" type="button" data-act="pick-vid">Record a video</button>
       </div>
-      <p class="hint">JPEG, PNG, WebP or HEIC · up to 30 MB each · several at once is fine</p>
-      <input type="file" id="file-lib" accept="${ACCEPT}" multiple hidden>
+      <p class="hint">Photos: JPEG, PNG, WebP or HEIC, up to 30 MB · Videos: MP4, MOV or WebM, up to 60 seconds · several at once is fine</p>
+      <input type="file" id="file-lib" accept="${ACCEPT},${VIDEO_ACCEPT}" multiple hidden>
       <input type="file" id="file-cam" accept="image/*" capture="environment" hidden>
+      <input type="file" id="file-vid" accept="video/*" capture="environment" hidden>
     </div>
     <details class="panel" style="margin-top:1.2rem"><summary>Photo not uploading? iPhone HEIC help</summary><p class="hint" style="margin-top:.6rem">${esc(HEIC_HELP)}</p></details>
+    <details class="panel" style="margin-top:.8rem"><summary>Video not uploading? Format help</summary><p class="hint" style="margin-top:.6rem">${esc(VIDEO_HELP)} Compression happens in your browser while the clip plays once, so keep this tab open and in front until it finishes.</p></details>
     <ul class="queue" id="queue" aria-live="polite"></ul>`;
 }
 
@@ -374,7 +378,7 @@ async function openEditor(id: string) {
     `<form class="dlg" data-form="edit" data-id="${esc(a.id)}">
       <div class="dlg-head"><div><p class="eyebrow">Edit artwork</p><h2>${esc(a.title || 'Untitled')}</h2></div><button class="icon-btn" type="button" data-act="close-dlg" aria-label="Close">✕</button></div>
       <div class="editor">
-        <img class="pic" id="ed-pic" src="${esc(a.thumbUrl)}" alt="">
+        ${a.kind === 'video' ? `<video class="pic" id="ed-video" controls playsinline preload="none" poster="${esc(a.thumbUrl)}"></video>` : `<img class="pic" id="ed-pic" src="${esc(a.thumbUrl)}" alt="">`}
         <div class="fields">
           <label class="field"><span>Title</span><input type="text" name="title" maxlength="120" value="${esc(a.title)}"  required></label>
           <label class="field"><span>Description</span><textarea name="description" rows="3" maxlength="2000" >${esc(a.description)}</textarea></label>
@@ -387,6 +391,7 @@ async function openEditor(id: string) {
             </div>
             <p class="hint" style="margin-top:.4rem">${archived ? 'Archived work is off the website. Restore it to make changes.' : 'Draft and Hidden are private. Only Published appears on the website.'}</p>
           </div>
+          ${a.kind === 'video' ? `<label class="check"><input type="checkbox" name="autoplay" ${a.autoplay === false ? '' : 'checked'}> Autoplay silently on the website when visible (visitors with reduced motion never autoplay)</label>` : ''}
           <label class="check"><input type="checkbox" name="featured" ${a.featured ? 'checked' : ''} ${archived ? 'disabled' : ''}> Feature on the homepage (published work only)</label>
           <p class="form-error" role="alert" id="form-error"></p>
         </div>
@@ -402,11 +407,22 @@ async function openEditor(id: string) {
     </form>`,
     `Edit ${a.title || 'artwork'}`,
   );
+  if (a.kind === 'video') {
+    store
+      .videoUrl(id)
+      .then((u) => {
+        const v = $<HTMLVideoElement>('#ed-video', d);
+        if (v && u) v.src = u;
+      })
+      .catch(() => undefined);
+  }
   store
     .imageUrl(id, 800)
     .then((u) => {
       const pic = $<HTMLImageElement>('#ed-pic', d);
       if (pic && u) pic.src = u;
+      const v = $<HTMLVideoElement>('#ed-video', d);
+      if (v && u) v.poster = u;
     })
     .catch(() => undefined);
 }
@@ -415,10 +431,11 @@ async function openPreview(id: string) {
   const a = artworks.find((x) => x.id === id);
   if (!a) return;
   const url = await store.imageUrl(id, 1200).catch(() => a.thumbUrl);
+  const videoSrc = a.kind === 'video' ? await store.videoUrl(id).catch(() => '') : '';
   dialog(
     `<div class="dlg"><div class="dlg-head"><div><p class="eyebrow">Private preview</p><h2>${esc(a.title || 'Untitled')}</h2></div><button class="icon-btn" type="button" data-act="close-dlg" aria-label="Close">✕</button></div>
-      <p class="private-note">Only you can see this · current status: ${STATUS_LABEL[a.status]}${a.status === 'published' ? ' · visitors see this image' : ' · not visible to visitors'}</p>
-      <div class="preview-stage"><img src="${esc(url || a.thumbUrl)}" alt="${esc(a.alt || a.title)}"></div>
+      <p class="private-note">Only you can see this · current status: ${STATUS_LABEL[a.status]}${a.status === 'published' ? ' · visitors see this ' + (a.kind === 'video' ? 'video' : 'image') : ' · not visible to visitors'}</p>
+      <div class="preview-stage">${videoSrc ? `<video controls playsinline preload="metadata" poster="${esc(url || a.thumbUrl)}" src="${esc(videoSrc)}"></video>` : `<img src="${esc(url || a.thumbUrl)}" alt="${esc(a.alt || a.title)}">`}</div>
       ${a.description ? `<p class="hint">${esc(a.description)}</p>` : ''}</div>`,
     `Preview of ${a.title}`,
   );
@@ -558,7 +575,7 @@ function titleFromName(name: string) {
 }
 
 async function addFiles(files: File[]) {
-  for (const f of files) jobs.push({ id: ++jobSeq, name: f.name || 'Photo', state: 'queued', pct: 0, text: '' });
+  for (const f of files) jobs.push({ id: ++jobSeq, name: f.name || 'Upload', state: 'queued', pct: 0, text: '' });
   const mine = jobs.slice(-files.length);
   renderQueue();
   if (working) return void pending.push(...files.map((f, i) => [mine[i], f] as [Job, File]));
@@ -570,16 +587,31 @@ async function addFiles(files: File[]) {
     job.text = 'Optimizing…';
     renderQueue();
     try {
-      const problem = validateFile(file);
-      if (problem) throw new Error(problem);
-      const image = await processImage(file, (done, total) => {
-        job.pct = Math.round((done / total) * 70);
+      let art: AdminArtwork;
+      if (isVideoFile(file)) {
+        if (!store.videoEnabled) throw new Error('Video support is not enabled on the database yet. Run supabase/migrations/20261204000000_video_support.sql (see docs/ADMIN.md).');
+        const video = await processVideo(file, (fraction, text) => {
+          job.pct = Math.round(fraction * 60);
+          job.text = text;
+          renderQueue();
+        });
+        job.text = video.compressed ? 'Compressed. Uploading…' : 'Uploading…';
+        art = await store.createVideoArtwork(titleFromName(file.name), video, (fraction) => {
+          job.pct = 60 + Math.round(fraction * 40);
+          renderQueue();
+        });
+      } else {
+        const problem = validateFile(file);
+        if (problem) throw new Error(problem);
+        const image = await processImage(file, (done, total) => {
+          job.pct = Math.round((done / total) * 70);
+          renderQueue();
+        });
+        job.text = 'Uploading…';
+        job.pct = 80;
         renderQueue();
-      });
-      job.text = 'Uploading…';
-      job.pct = 80;
-      renderQueue();
-      const art = await store.createArtwork(titleFromName(file.name), image);
+        art = await store.createArtwork(titleFromName(file.name), image);
+      }
       job.state = 'done';
       job.pct = 100;
       job.text = 'Saved as a draft. Add details, then publish when ready.';
@@ -637,6 +669,8 @@ async function onClick(e: MouseEvent) {
       return $<HTMLInputElement>('#file-lib')?.click();
     case 'pick-cam':
       return $<HTMLInputElement>('#file-cam')?.click();
+    case 'pick-vid':
+      return $<HTMLInputElement>('#file-vid')?.click();
     case 'import-legacy':
       if (await confirmBox('Import existing artwork?', `${LEGACY_COUNT} pieces from the current website will be published immediately, in their current order.`, 'Import')) {
         const status = $('#import-status');
@@ -720,8 +754,10 @@ async function onSubmit(e: SubmitEvent) {
       const status = (data.get('status') as Status | null) ?? a.status;
       const featured = data.get('featured') === 'on';
       if (status === 'published' && !title) throw new Error('Add a title before publishing.');
-      const patch = { title, description: String(data.get('description') ?? ''), alt: String(data.get('alt') ?? '') };
-      if (patch.title !== a.title || patch.description !== a.description || patch.alt !== a.alt) await store.updateArtwork(id, patch);
+      const patch: ArtworkPatch = { title, description: String(data.get('description') ?? ''), alt: String(data.get('alt') ?? '') };
+      if (a.kind === 'video') patch.autoplay = data.get('autoplay') === 'on';
+      const autoplayChanged = a.kind === 'video' && patch.autoplay !== (a.autoplay !== false);
+      if (patch.title !== a.title || patch.description !== a.description || patch.alt !== a.alt || autoplayChanged) await store.updateArtwork(id, patch);
       if (a.status !== 'archived') {
         if (status !== a.status) await store.setStatus(id, status as Exclude<Status, 'archived'>);
         const wantFeatured = status === 'published' && featured;
@@ -750,7 +786,7 @@ function onInput(e: Event) {
 
 function onChange(e: Event) {
   const t = e.target as HTMLInputElement;
-  if (t.id === 'file-lib' || t.id === 'file-cam') {
+  if (t.id === 'file-lib' || t.id === 'file-cam' || t.id === 'file-vid') {
     const files = [...(t.files ?? [])];
     t.value = '';
     if (files.length) void addFiles(files);

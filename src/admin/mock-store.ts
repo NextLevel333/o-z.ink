@@ -7,6 +7,7 @@ import {
   type ArtworkPatch,
   type AuthState,
   type ProcessedImage,
+  type ProcessedVideo,
   type SiteSettings,
   type Status,
 } from './types';
@@ -102,6 +103,7 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
     return seed();
   };
   let state = load();
+  const videos = new Map<string, string>(); // demo only: object URLs live for this page session
   const save = () => {
     try {
       storage.setItem(KEY, JSON.stringify(state));
@@ -185,6 +187,36 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
       state.artworks.push(art);
       save();
       return strip(art);
+    },
+    videoEnabled: true,
+    async createVideoArtwork(title, video: ProcessedVideo, onProgress) {
+      need();
+      const poster = video.poster.variants.find((v) => v.width >= 480) ?? video.poster.variants[0];
+      const dataUrl = await blobToDataUrl(poster.blob);
+      onProgress(1);
+      const art: Record_ = {
+        id: `demo-${crypto.randomUUID()}`,
+        title,
+        description: '',
+        alt: '',
+        status: 'draft',
+        featured: false,
+        position: Math.max(0, ...state.artworks.map((a) => a.position)) + 1,
+        thumbUrl: dataUrl,
+        img: dataUrl,
+        updatedAt: now(),
+        kind: 'video',
+        autoplay: true,
+        durationSeconds: video.durationSeconds,
+      };
+      videos.set(art.id, URL.createObjectURL(video.video));
+      state.artworks.push(art);
+      save();
+      return strip(art);
+    },
+    async videoUrl(id) {
+      need();
+      return videos.get(id) ?? '';
     },
     async updateArtwork(id: string, patch: ArtworkPatch) {
       need();

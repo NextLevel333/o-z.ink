@@ -160,6 +160,7 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
     <div class="lb-stage">
       <button class="lb-btn lb-nav lb-prev" type="button" aria-label="Previous artwork">←</button>
       <img alt="" decoding="async">
+      <video controls playsinline preload="none" controlsList="nodownload" hidden aria-label="Video player"></video>
       <button class="lb-btn lb-nav lb-next" type="button" aria-label="Next artwork">→</button>
     </div>
     <div class="lb-bottom">
@@ -171,6 +172,7 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
   <script>
     import '../scripts/site.ts';
     import '../scripts/live-gallery.ts';
+    import '../scripts/video-autoplay.ts';
   </script>
 </body>
 </html>

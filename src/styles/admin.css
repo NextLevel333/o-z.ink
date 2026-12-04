@@ -132,7 +132,7 @@ input:disabled, textarea:disabled, select:disabled { opacity: 0.55; }
 
 /* ---- upload ---- */
 .drop { display: grid; gap: 1rem; justify-items: center; text-align: center; padding: 2.4rem 1rem; border: 1px dashed var(--line-strong); background: var(--graphite); }
-.drop.over { border-color: var(--violet); background: rgba(139, 92, 246, 0.08); }
+.drop.over { border-color: var(--violet); background: rgba(255, 255, 255, 0.08); }
 .queue { display: grid; gap: 0.6rem; margin-top: 1.4rem; list-style: none; padding: 0; }
 .job { display: grid; gap: 0.4rem; padding: 0.8rem; background: var(--graphite); border: 1px solid var(--line); }
 .job .top { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; }
@@ -154,6 +154,8 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(4px); 
 .dlg-head { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
 .editor { display: grid; grid-template-columns: 12rem 1fr; gap: 1.4rem; }
 .editor .pic { aspect-ratio: 4 / 5; object-fit: cover; width: 100%; background: var(--raise); }
+.editor video.pic { object-fit: contain; background: #000; }
+.kind { font: 0.64rem/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--bone-dim); }
 @media (max-width: 620px) { .editor { grid-template-columns: 1fr; } .editor .pic { max-width: 14rem; } }
 .fields { display: grid; gap: 1rem; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line-strong); }
@@ -167,7 +169,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(4px); 
 .dlg-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: space-between; padding-top: 0.4rem; border-top: 1px solid var(--line); }
 .dlg-actions > div { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .preview-stage { background: var(--ink); display: grid; place-items: center; padding: 1rem; }
-.preview-stage img { max-height: 70dvh; width: auto; max-width: 100%; }
+.preview-stage img, .preview-stage video { max-height: 70dvh; width: auto; max-width: 100%; }
 .private-note { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.35); padding: 0.6rem 0.8rem; font: 0.7rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
 .gallery-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.8rem; }
 .gallery-preview figure { display: grid; gap: 0.3rem; font-size: 0.8rem; }

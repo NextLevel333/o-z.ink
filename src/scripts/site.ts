@@ -47,6 +47,7 @@ if ('IntersectionObserver' in window) {
 // Lightbox.
 const box = document.querySelector<HTMLDialogElement>('#lightbox')!;
 const boxImg = box.querySelector<HTMLImageElement>('.lb-stage img')!;
+const boxVideo = box.querySelector<HTMLVideoElement>('.lb-stage video')!;
 const boxTitle = box.querySelector<HTMLElement>('.lb-title')!;
 const boxCount = box.querySelector<HTMLElement>('.lb-count')!;
 const pieceList = () => [...document.querySelectorAll<HTMLButtonElement>('[data-piece]')];
@@ -58,7 +59,23 @@ function show(next: number, animate = true) {
   index = (next + pieces.length) % pieces.length;
   const piece = pieces[index];
   const swap = () => {
-    boxImg.src = piece.dataset.full!;
+    const src = piece.dataset.video;
+    boxVideo.pause();
+    boxVideo.removeAttribute('src');
+    boxVideo.hidden = !src;
+    boxImg.hidden = Boolean(src);
+    if (src) {
+      boxVideo.poster = piece.dataset.full!;
+      boxVideo.src = src;
+      boxVideo.muted = false;
+      // Browsers may refuse sound without a gesture; retry muted, the controls unmute.
+      void boxVideo.play().catch(() => {
+        boxVideo.muted = true;
+        void boxVideo.play().catch(() => undefined);
+      });
+    } else {
+      boxImg.src = piece.dataset.full!;
+    }
     boxImg.alt = piece.dataset.alt ?? '';
     boxTitle.textContent = piece.dataset.title ?? '';
     boxCount.textContent = `${String(index + 1).padStart(2, '0')} / ${String(pieces.length).padStart(2, '0')}`;
@@ -72,7 +89,8 @@ function show(next: number, animate = true) {
   }
   // Warm the neighbours so swiping feels instant.
   for (const n of [index + 1, index - 1]) {
-    new Image().src = pieces[(n + pieces.length) % pieces.length].dataset.full!;
+    const p = pieces[(n + pieces.length) % pieces.length];
+    if (!p.dataset.video) new Image().src = p.dataset.full!;
   }
 }
 
@@ -80,12 +98,16 @@ function open(i: number, from: HTMLElement) {
   lastFocus = from;
   show(i, false);
   box.showModal();
+  document.dispatchEvent(new CustomEvent('lightbox:state', { detail: { open: true } }));
   document.body.classList.add('is-locked');
 }
 function close() {
   box.close();
 }
 box.addEventListener('close', () => {
+  boxVideo.pause();
+  boxVideo.removeAttribute('src');
+  document.dispatchEvent(new CustomEvent('lightbox:state', { detail: { open: false } }));
   document.body.classList.remove('is-locked');
   lastFocus?.focus({ preventScroll: true });
 });

@@ -7,6 +7,7 @@ import {
   type AdminStore,
   type AuthState,
   type ProcessedImage,
+  type ProcessedVideo,
   type SiteSettings,
   type Status,
 } from './types';
@@ -30,7 +31,17 @@ interface Row {
   position: number;
   updated_at: string;
   legacy_id?: string | null;
+  kind?: 'image' | 'video';
+  video_ext?: 'mp4' | 'webm' | null;
+  autoplay?: boolean;
+  duration_seconds?: number | null;
 }
+
+const BASE_COLUMNS = 'id,title,description,alt_text,status,featured,position,updated_at,legacy_id';
+const VIDEO_COLUMNS = 'kind,video_ext,autoplay,duration_seconds';
+const MIGRATION_HINT = 'Video support is not enabled on the database yet. Run supabase/migrations/20261204000000_video_support.sql in the Supabase SQL Editor (see docs/ADMIN.md).';
+const isMissingColumn = (e: { code?: string; message?: string } | null) =>
+  !!e && (['42703', 'PGRST204'].includes(e.code ?? '') || /kind|video_ext|autoplay|duration_seconds/.test(e.message ?? ''));
 
 const fail = (error: { message: string } | null, fallback: string): never => {
   throw new AdminError(error?.message || fallback);
@@ -41,8 +52,40 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
   });
   let factorId: string | null = null;
+  let videoEnabled = true; // becomes false if the video migration has not been applied
 
-  const allPaths = (id: string) => [`${id}/master.webp`, ...WIDTHS.map((w) => `${id}/${w}.webp`)];
+  function upload(path: string, blob: Blob, contentType: string, token: string, onProgress?: (fraction: number) => void) {
+    return new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${url.replace(/\/$/, '')}/storage/v1/object/${BUCKET}/${path}`);
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.setRequestHeader('apikey', anonKey);
+      xhr.setRequestHeader('x-upsert', 'false');
+      xhr.setRequestHeader('Content-Type', contentType);
+      xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) return resolve();
+        let detail = '';
+        try {
+          detail = (JSON.parse(xhr.responseText) as { message?: string }).message ?? '';
+        } catch {
+          /* ignore */
+        }
+        reject(new AdminError(xhr.status === 413 ? 'The video is larger than the 25 MB storage limit.' : `Upload failed${detail ? `: ${detail}` : '.'}`));
+      };
+      xhr.onerror = () => reject(new AdminError('Upload failed. Check your connection and try again.'));
+      xhr.send(blob);
+    });
+  }
+
+  // Drafts cannot be deleted directly (policy), so archive first, then delete the record and its files.
+  async function rollback(id: string, paths: string[]) {
+    await db.storage.from(BUCKET).remove(paths);
+    await db.from('artworks').update({ status: 'archived' }).eq('id', id);
+    await db.from('artworks').delete().eq('id', id);
+  }
+
+  const allPaths = (id: string) => [`${id}/master.webp`, ...WIDTHS.map((w) => `${id}/${w}.webp`), `${id}/video.mp4`, `${id}/video.webm`];
 
   async function signedMap(paths: string[]): Promise<Map<string, string>> {
     const map = new Map<string, string>();
@@ -64,6 +107,9 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
     thumbUrl: thumbs.get(`${r.id}/480.webp`) ?? '',
     updatedAt: r.updated_at,
     legacyId: r.legacy_id ?? null,
+    kind: r.kind ?? 'image',
+    autoplay: r.autoplay ?? true,
+    durationSeconds: r.duration_seconds ?? null,
   });
 
   async function patchRow(id: string, values: Record<string, unknown>) {
@@ -120,15 +166,19 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
     },
 
     async listArtworks() {
-      const { data, error } = await db
-        .from('artworks')
-        .select('id,title,description,alt_text,status,featured,position,updated_at,legacy_id')
-        .order('position', { ascending: true })
-        .order('created_at', { ascending: true });
+      const query = (columns: string) =>
+        db.from('artworks').select(columns).order('position', { ascending: true }).order('created_at', { ascending: true });
+      let { data, error } = await query(`${BASE_COLUMNS},${VIDEO_COLUMNS}`);
+      videoEnabled = !error;
+      // Before the video migration the new columns do not exist: keep the dashboard working on photos.
+      if (error && isMissingColumn(error)) ({ data, error } = await query(BASE_COLUMNS));
       if (error) return fail(error, 'Could not load artwork.');
-      const rows = (data ?? []) as Row[];
+      const rows = (data ?? []) as unknown as Row[];
       const thumbs = await signedMap(rows.map((r) => `${r.id}/480.webp`));
       return rows.map((r) => toArtwork(r, thumbs));
+    },
+    get videoEnabled() {
+      return videoEnabled;
     },
     async imageUrl(id, width) {
       const path = `${id}/${width}.webp`;
@@ -151,12 +201,46 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
         const { error: upErr } = await db.storage.from(BUCKET).upload(path, blob, { contentType: 'image/webp', upsert: false });
         if (upErr) {
           // Roll back so no half-created record is left behind.
-          await db.storage.from(BUCKET).remove(uploads.map(([p]) => p));
-          await db.from('artworks').delete().eq('id', row.id);
+          await rollback(row.id, uploads.map(([p]) => p));
           return fail(upErr, 'Upload failed.');
         }
       }
       return toArtwork(row, await signedMap([`${row.id}/480.webp`]));
+    },
+
+    async createVideoArtwork(title, video: ProcessedVideo, onProgress) {
+      if (!videoEnabled) throw new AdminError(MIGRATION_HINT);
+      const token = (await db.auth.getSession()).data.session?.access_token;
+      if (!token) throw new AdminError('Your session expired. Sign in again.');
+      const { data: last } = await db.from('artworks').select('position').order('position', { ascending: false }).limit(1);
+      const position = ((last?.[0]?.position as number | undefined) ?? 0) + 1;
+      const { data, error } = await db
+        .from('artworks')
+        .insert({ title, status: 'draft', position, width: video.width, height: video.height, kind: 'video', video_ext: video.ext, autoplay: true, duration_seconds: video.durationSeconds })
+        .select(`${BASE_COLUMNS},${VIDEO_COLUMNS}`)
+        .single();
+      if (error || !data) {
+        if (isMissingColumn(error)) throw new AdminError(MIGRATION_HINT);
+        return fail(error, 'Could not create the video record.');
+      }
+      const row = data as unknown as Row;
+      const posters: [string, Blob][] = [[`${row.id}/master.webp`, video.poster.master], ...video.poster.variants.map((v): [string, Blob] => [`${row.id}/${v.width}.webp`, v.blob])];
+      const videoPath = `${row.id}/video.${video.ext}`;
+      try {
+        for (const [path, blob] of posters) await upload(path, blob, 'image/webp', token);
+        await upload(videoPath, video.video, video.mime, token, onProgress);
+      } catch (e) {
+        await rollback(row.id, [...posters.map(([p]) => p), videoPath]);
+        throw e;
+      }
+      return toArtwork(row, await signedMap([`${row.id}/480.webp`]));
+    },
+    async videoUrl(id) {
+      const { data } = await db.from('artworks').select('video_ext').eq('id', id).single();
+      const ext = (data as { video_ext?: string } | null)?.video_ext;
+      if (!ext) return '';
+      const path = `${id}/video.${ext}`;
+      return (await signedMap([path])).get(path) ?? '';
     },
 
     async updateArtwork(id, patch) {
@@ -164,6 +248,7 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
       if (patch.title !== undefined) values.title = patch.title.trim();
       if (patch.description !== undefined) values.description = patch.description;
       if (patch.alt !== undefined) values.alt_text = patch.alt;
+      if (patch.autoplay !== undefined) values.autoplay = patch.autoplay;
       await patchRow(id, values);
     },
 

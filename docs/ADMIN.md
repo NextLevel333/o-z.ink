@@ -75,3 +75,26 @@ Sign in to `/admin/` (password + authenticator code). On **Overview**, the **Imp
 - Duplicates are prevented: each piece is matched on its permanent `legacy_id` (a unique column). Re-running skips anything already imported, resumes an interrupted draft, and never republishes a piece you have since hidden or archived.
 - Files are uploaded to the private bucket first and the row is published last, so a failure never exposes anything. Click the button again to resume.
 - The old site had no descriptions, so descriptions are empty and alt text is "<title>, custom tattoo artwork by O-Z.INK". Edit any piece in the dashboard.
+
+## Videos (mixed-media gallery)
+
+Videos are uploaded in the same dashboard as photos (Upload → "Choose files" or "Record a video").
+
+**One-time database step (not yet applied):** run `supabase/migrations/20261204000000_video_support.sql` in the
+Supabase SQL Editor. It is additive and idempotent: new `artworks` columns (`kind`, `video_ext`, `autoplay`,
+`duration_seconds`), the extended `public_artworks` view, a 25 MB / webp+mp4+webm bucket rule, and storage policies that let
+visitors read `video.mp4|webm` only for **published** artwork. Until it is applied, the public site keeps showing photos only
+and the dashboard explains that video upload needs the migration.
+
+**Limits:** 60 seconds, 1080p (1920×1080 or 1080×1920), 25 MB stored. MP4, MOV and WebM are accepted. Compatible MP4/WebM files
+under the limits are stored as-is; anything else (MOV, HEVC/iPhone "High Efficiency", >1080p, >25 MB) is re-encoded in the browser
+in real time (needs the tab to stay open and visible; MP4 in Chrome 126+/Safari, WebM elsewhere). If a file fails, export it as
+H.264 MP4 at 1080p (or lower) and under 60 s from Photos/an editor, then upload again.
+
+**Playback:** muted, looping, inline autoplay at ≥60% visible; max two at once; paused when off-screen, tab hidden or lightbox open;
+off for reduced-motion and Data Saver. Each video has an "Autoplay in gallery" checkbox in the editor (default on). Videos load
+nothing until first played.
+
+**Free plan:** about 1 GB storage and 5 GB monthly egress (50 MB max per file, so the 25 MB cap fits). Roughly 40 maximum-size
+videos fit; typical clips are 5–15 MB. Autoplay downloads each video when it scrolls into view, so bandwidth is the real limit:
+keep clips short and turn autoplay off for large files. Re-check current limits in the Supabase dashboard.

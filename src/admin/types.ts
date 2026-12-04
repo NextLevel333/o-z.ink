@@ -20,12 +20,20 @@ export interface AdminArtwork {
   updatedAt: string;
   /** Set for artwork imported from the original website. */
   legacyId?: string | null;
+  /** Absent on legacy records: treat as 'image'. A video's thumbnail/poster is its normal image set. */
+  kind?: MediaKind;
+  /** Videos only: play silently on the public gallery when visible. Defaults to true. */
+  autoplay?: boolean;
+  durationSeconds?: number | null;
 }
+
+export type MediaKind = 'image' | 'video';
 
 export interface ArtworkPatch {
   title?: string;
   description?: string;
   alt?: string;
+  autoplay?: boolean;
 }
 
 export interface SiteSettings {
@@ -57,6 +65,19 @@ export interface ProcessedImage {
   variants: { width: number; blob: Blob }[];
 }
 
+export interface ProcessedVideo {
+  video: Blob;
+  ext: 'mp4' | 'webm';
+  mime: 'video/mp4' | 'video/webm';
+  width: number;
+  height: number;
+  durationSeconds: number;
+  /** Automatically captured poster, processed exactly like a photo. */
+  poster: ProcessedImage;
+  /** True when the file was re-encoded (smaller / 1080p / browser-compatible). */
+  compressed: boolean;
+}
+
 export interface AdminStore {
   readonly mode: 'demo' | 'supabase';
 
@@ -72,6 +93,10 @@ export interface AdminStore {
   listArtworks(): Promise<AdminArtwork[]>;
   imageUrl(id: string, width: 480 | 800 | 1200): Promise<string>;
   createArtwork(title: string, image: ProcessedImage): Promise<AdminArtwork>;
+  /** False until the video migration has been applied to the database (always true in demo mode). */
+  readonly videoEnabled: boolean;
+  createVideoArtwork(title: string, video: ProcessedVideo, onProgress: (fraction: number) => void): Promise<AdminArtwork>;
+  videoUrl(id: string): Promise<string>;
   updateArtwork(id: string, patch: ArtworkPatch): Promise<void>;
   setStatus(id: string, status: Exclude<Status, 'archived'>): Promise<void>;
   setFeatured(id: string, featured: boolean): Promise<void>;
