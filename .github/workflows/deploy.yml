@@ -1,0 +1,62 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Public values (the publishable key is designed for browsers). Stored as repository variables.
+      PUBLIC_SUPABASE_URL: ${{ vars.PUBLIC_SUPABASE_URL }}
+      PUBLIC_SUPABASE_ANON_KEY: ${{ vars.PUBLIC_SUPABASE_ANON_KEY }}
+      ASTRO_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # unit tests read the legacy-v1 branch
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Check Supabase configuration
+        run: |
+          [ "$PUBLIC_SUPABASE_URL" = "https://przvmqiftbxizffoqklx.supabase.co" ] || { echo "Unexpected Supabase URL"; exit 1; }
+          [ "${#PUBLIC_SUPABASE_ANON_KEY}" -eq 46 ] && [[ "$PUBLIC_SUPABASE_ANON_KEY" == sb_publishable_* ]] || { echo "Publishable key missing or incomplete"; exit 1; }
+      - name: Build
+        run: npm run build
+      - name: Prepare production output
+        run: |
+          rm -rf dist/art # static legacy artwork copies; the live gallery serves only published media from Supabase
+          [ -f dist/CNAME ] && grep -qx 'o-z.ink' dist/CNAME
+          node scripts/check-credentials.mjs dist
+          grep -rqF "$PUBLIC_SUPABASE_ANON_KEY" dist/_astro
+          ! grep -q 'Enter demo' dist/admin/index.html
+          [ -z "$(find dist \( -name '*.zip' -o -name '*.map' -o -name '*.png' -o -name '*.md' \) -print -quit)" ]
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

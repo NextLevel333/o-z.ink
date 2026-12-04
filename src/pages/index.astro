@@ -58,14 +58,14 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
       </div>
       <figure class="hero-art" id="hero-art" hidden={live}>
         <img
-          src={`/art/${featured.slug}-800.webp`}
-          srcset={srcset(featured.slug)}
+          src={live ? undefined : `/art/${featured.slug}-800.webp`}
+          srcset={live ? undefined : srcset(featured.slug)}
           sizes="(max-width: 760px) 70vw, 34vw"
           width="800" height="1000"
-          alt={altFor(featured)}
+          alt={live ? "" : altFor(featured)}
           fetchpriority="high"
         >
-        <figcaption>01 — {featured.title}</figcaption>
+        <figcaption>{live ? "" : `01 — ${featured.title}`}</figcaption>
       </figure>
       <div class="hero-title">
         <h1 id="hero-title">o-z.ink</h1>
