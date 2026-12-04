@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const URL = 'http://127.0.0.1:4321/';
+const URL = process.env.E2E_URL ?? 'http://127.0.0.1:4321/';
 const MAIL = 'mailto:360ozink@gmail.com';
 
 test.beforeEach(async ({ page }) => {

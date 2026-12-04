@@ -48,6 +48,8 @@ if ('IntersectionObserver' in window) {
 const box = document.querySelector<HTMLDialogElement>('#lightbox')!;
 const boxImg = box.querySelector<HTMLImageElement>('.lb-stage img')!;
 const boxVideo = box.querySelector<HTMLVideoElement>('.lb-stage video')!;
+const boxCtrl = box.querySelector<HTMLElement>('.lb-vctrl')!;
+const boxPlay = box.querySelector<HTMLButtonElement>('.lb-play')!;
 const boxTitle = box.querySelector<HTMLElement>('.lb-title')!;
 const boxCount = box.querySelector<HTMLElement>('.lb-count')!;
 const pieceList = () => [...document.querySelectorAll<HTMLButtonElement>('[data-piece]')];
@@ -64,15 +66,12 @@ function show(next: number, animate = true) {
     boxVideo.removeAttribute('src');
     boxVideo.hidden = !src;
     boxImg.hidden = Boolean(src);
+    boxCtrl.hidden = !src;
     if (src) {
       boxVideo.poster = piece.dataset.full!;
       boxVideo.src = src;
-      boxVideo.muted = false;
-      // Browsers may refuse sound without a gesture; retry muted, the controls unmute.
-      void boxVideo.play().catch(() => {
-        boxVideo.muted = true;
-        void boxVideo.play().catch(() => undefined);
-      });
+      boxVideo.muted = true; // artwork videos are always silent
+      void boxVideo.play().catch(() => undefined);
     } else {
       boxImg.src = piece.dataset.full!;
     }
@@ -93,6 +92,15 @@ function show(next: number, animate = true) {
     if (!p.dataset.video) new Image().src = p.dataset.full!;
   }
 }
+
+boxVideo.addEventListener('play', () => { boxPlay.textContent = '❚❚'; boxPlay.setAttribute('aria-label', 'Pause video'); });
+boxVideo.addEventListener('pause', () => { boxPlay.textContent = '▶'; boxPlay.setAttribute('aria-label', 'Play video'); });
+boxPlay.addEventListener('click', () => void (boxVideo.paused ? boxVideo.play().catch(() => undefined) : boxVideo.pause()));
+box.querySelector('.lb-full')!.addEventListener('click', () => {
+  const v = boxVideo as HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+  if (v.requestFullscreen) void v.requestFullscreen().catch(() => undefined);
+  else v.webkitEnterFullscreen?.(); // iOS Safari
+});
 
 function open(i: number, from: HTMLElement) {
   lastFocus = from;

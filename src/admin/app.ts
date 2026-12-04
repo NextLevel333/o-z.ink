@@ -378,7 +378,7 @@ async function openEditor(id: string) {
     `<form class="dlg" data-form="edit" data-id="${esc(a.id)}">
       <div class="dlg-head"><div><p class="eyebrow">Edit artwork</p><h2>${esc(a.title || 'Untitled')}</h2></div><button class="icon-btn" type="button" data-act="close-dlg" aria-label="Close">✕</button></div>
       <div class="editor">
-        ${a.kind === 'video' ? `<video class="pic" id="ed-video" controls playsinline preload="none" poster="${esc(a.thumbUrl)}"></video>` : `<img class="pic" id="ed-pic" src="${esc(a.thumbUrl)}" alt="">`}
+        ${a.kind === 'video' ? `<video class="pic" id="ed-video" controls muted loop playsinline preload="none" poster="${esc(a.thumbUrl)}"></video>` : `<img class="pic" id="ed-pic" src="${esc(a.thumbUrl)}" alt="">`}
         <div class="fields">
           <label class="field"><span>Title</span><input type="text" name="title" maxlength="120" value="${esc(a.title)}"  required></label>
           <label class="field"><span>Description</span><textarea name="description" rows="3" maxlength="2000" >${esc(a.description)}</textarea></label>
@@ -435,7 +435,7 @@ async function openPreview(id: string) {
   dialog(
     `<div class="dlg"><div class="dlg-head"><div><p class="eyebrow">Private preview</p><h2>${esc(a.title || 'Untitled')}</h2></div><button class="icon-btn" type="button" data-act="close-dlg" aria-label="Close">✕</button></div>
       <p class="private-note">Only you can see this · current status: ${STATUS_LABEL[a.status]}${a.status === 'published' ? ' · visitors see this ' + (a.kind === 'video' ? 'video' : 'image') : ' · not visible to visitors'}</p>
-      <div class="preview-stage">${videoSrc ? `<video controls playsinline preload="metadata" poster="${esc(url || a.thumbUrl)}" src="${esc(videoSrc)}"></video>` : `<img src="${esc(url || a.thumbUrl)}" alt="${esc(a.alt || a.title)}">`}</div>
+      <div class="preview-stage">${videoSrc ? `<video controls muted loop playsinline preload="metadata" poster="${esc(url || a.thumbUrl)}" src="${esc(videoSrc)}"></video>` : `<img src="${esc(url || a.thumbUrl)}" alt="${esc(a.alt || a.title)}">`}</div>
       ${a.description ? `<p class="hint">${esc(a.description)}</p>` : ''}</div>`,
     `Preview of ${a.title}`,
   );

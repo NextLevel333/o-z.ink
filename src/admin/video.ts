@@ -8,8 +8,7 @@ export const MAX_OUT_BYTES = 25 * 1024 * 1024; // matches the storage bucket lim
 export const MAX_IN_BYTES = 1024 * 1024 * 1024;
 export const MAX_LONG_EDGE = 1920;
 export const MAX_SHORT_EDGE = 1080;
-const BUDGET_BYTES = 22 * 1024 * 1024; // leaves headroom for audio and container overhead
-const AUDIO_BPS = 96_000;
+const BUDGET_BYTES = 22 * 1024 * 1024; // leaves headroom for container overhead
 
 export const VIDEO_HELP =
   'This video could not be prepared in this browser. Export or convert it to MP4 (H.264) first: on iPhone choose Settings → Camera → Formats → "Most Compatible" or share it from Photos with "Automatic" compatibility; on a computer use HandBrake or the built-in video editor. Videos must be 60 seconds or shorter. You can also trim it in Photos or Google Photos, then upload again.';
@@ -37,10 +36,10 @@ export function fitVideoSize(w: number, h: number): { width: number; height: num
   return { width: even(w), height: even(h) };
 }
 
-/** Video bitrate that keeps a clip of this length under the storage limit (with audio). */
+/** Video bitrate that keeps a clip of this length under the storage limit. */
 export function targetVideoBitrate(durationSeconds: number): number {
   const total = (BUDGET_BYTES * 8) / Math.max(1, durationSeconds);
-  return Math.round(Math.min(6_000_000, Math.max(600_000, total - AUDIO_BPS)));
+  return Math.round(Math.min(6_000_000, Math.max(600_000, total)));
 }
 
 /** HEVC/H.265 plays in Safari but not in most Chrome/Firefox installs, so it is always re-encoded. */
@@ -152,19 +151,8 @@ async function transcode(video: HTMLVideoElement, info: VideoInfo, onStep: Step)
   const ctx = canvas.getContext('2d')!;
   const stream = canvas.captureStream(30);
 
-  // Audio goes to the recorder only (never to the speakers).
-  let audioCtx: AudioContext | null = null;
-  try {
-    audioCtx = new AudioContext();
-    const dest = audioCtx.createMediaStreamDestination();
-    audioCtx.createMediaElementSource(video).connect(dest);
-    dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-    video.muted = false;
-  } catch {
-    audioCtx = null;
-  }
-
-  const recorder = new MediaRecorder(stream, { mimeType: rec.type, videoBitsPerSecond: targetVideoBitrate(info.duration), audioBitsPerSecond: AUDIO_BPS });
+  // Videos are silent by design: only the picture is recorded, which also saves bandwidth.
+  const recorder = new MediaRecorder(stream, { mimeType: rec.type, videoBitsPerSecond: targetVideoBitrate(info.duration) });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   const stopped = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
@@ -177,7 +165,6 @@ async function transcode(video: HTMLVideoElement, info: VideoInfo, onStep: Step)
   };
 
   try {
-    await audioCtx?.resume().catch(() => undefined);
     video.currentTime = 0;
     recorder.start(1000);
     await video.play();
@@ -189,7 +176,6 @@ async function transcode(video: HTMLVideoElement, info: VideoInfo, onStep: Step)
     video.pause();
     await stopped;
     stream.getTracks().forEach((t) => t.stop());
-    await audioCtx?.close().catch(() => undefined);
   }
   const blob = new Blob(chunks, { type: rec.mime });
   return { blob, mime: rec.mime, ext: rec.mime === 'video/mp4' ? ('mp4' as const) : ('webm' as const), size };

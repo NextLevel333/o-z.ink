@@ -98,3 +98,7 @@ nothing until first played.
 **Free plan:** about 1 GB storage and 5 GB monthly egress (50 MB max per file, so the 25 MB cap fits). Roughly 40 maximum-size
 videos fit; typical clips are 5–15 MB. Autoplay downloads each video when it scrolls into view, so bandwidth is the real limit:
 keep clips short and turn autoplay off for large files. Re-check current limits in the Supabase dashboard.
+
+**Silent by design:** videos always play muted and have no volume or unmute control (fullscreen and play/pause remain). Videos
+compressed by the dashboard are recorded without audio. Already-compatible MP4/WebM files are stored as uploaded, so they may still
+contain an unused audio track; existing videos are never modified and are simply played muted.

@@ -183,3 +183,6 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(4px); 
 .toast.ok { border-color: rgba(127, 209, 160, 0.5); }
 .loading { padding: 4rem 1rem; text-align: center; color: var(--bone-dim); font: 0.75rem var(--mono); letter-spacing: 0.2em; text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Artwork videos are silent: hide the native volume controls. */
+video::-webkit-media-controls-mute-button, video::-webkit-media-controls-volume-slider, video::-webkit-media-controls-volume-slider-container { display: none; }

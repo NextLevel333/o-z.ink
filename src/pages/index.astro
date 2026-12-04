@@ -18,6 +18,7 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="build" content={import.meta.env.PUBLIC_BUILD_ID ?? "dev"}>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>O-Z.INK — Tattoos ※ Artwork | Lynn, MA</title>
   <meta name="description" content={description}>
@@ -160,7 +161,11 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
     <div class="lb-stage">
       <button class="lb-btn lb-nav lb-prev" type="button" aria-label="Previous artwork">←</button>
       <img alt="" decoding="async">
-      <video controls playsinline preload="none" controlsList="nodownload" hidden aria-label="Video player"></video>
+      <video class="lb-video" muted loop playsinline preload="none" hidden aria-label="Video player"></video>
+      <div class="lb-vctrl" hidden>
+        <button class="lb-btn lb-play" type="button" aria-label="Pause video">❚❚</button>
+        <button class="lb-btn lb-full" type="button" aria-label="Fullscreen">⛶</button>
+      </div>
       <button class="lb-btn lb-nav lb-next" type="button" aria-label="Next artwork">→</button>
     </div>
     <div class="lb-bottom">
