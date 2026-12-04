@@ -1,4 +1,5 @@
 import { ACCEPT, HEIC_HELP, processImage, validateFile } from './image';
+import { isPlausibleSupabaseKey } from './auth-errors';
 import { LEGACY_COUNT } from './legacy-import';
 import { STATUS_LABEL, type AdminArtwork, type AdminStore, type AuthState, type SessionInfo, type SiteSettings, type Status } from './types';
 
@@ -43,6 +44,11 @@ let working = false;
 async function start() {
   const url = import.meta.env.PUBLIC_SUPABASE_URL as string | undefined;
   const key = import.meta.env.PUBLIC_SUPABASE_ANON_KEY as string | undefined;
+  if (url && key && !isPlausibleSupabaseKey(key)) {
+    root.innerHTML = `<div class="auth"><div class="auth-card"><p class="eyebrow">o-z.ink admin</p><h1>Invalid <em>configuration</em></h1>
+      <p class="hint">This build contains a malformed Supabase key. Rebuild with the full PUBLIC_SUPABASE_ANON_KEY.</p></div></div>`;
+    return;
+  }
   if (url && key) {
     store = (await import('./supabase-store')).createSupabaseStore(url, key);
   } else if (import.meta.env.PUBLIC_ADMIN_DEMO === 'true') {

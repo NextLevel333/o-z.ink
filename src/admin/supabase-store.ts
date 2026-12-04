@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { signInErrorMessage } from './auth-errors';
 import { legacyEntries, loadLegacyFiles, runImport } from './legacy-import';
 import {
   AdminError,
@@ -98,7 +99,7 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
 
     async signIn(email, password) {
       const { error } = await db.auth.signInWithPassword({ email: email.trim(), password });
-      if (error) throw new AdminError('Sign-in failed. Check your email and password.');
+      if (error) throw new AdminError(signInErrorMessage(error));
     },
     async signOut() {
       await db.auth.signOut();
