@@ -7,8 +7,10 @@ const live = Boolean(import.meta.env.PUBLIC_SUPABASE_URL && import.meta.env.PUBL
 const featured = artworks[0];
 const SIZES = [480, 800, 1200];
 const srcset = (slug: string) => SIZES.map((w) => `/art/${slug}-${w}.webp ${w}w`).join(', ');
-const altFor = (a: { title: string; alt: string | null }) => a.alt ?? `${a.title}, custom tattoo artwork by O-Z.INK`;
-const num = (i: number) => String(i + 1).padStart(2, '0');
+const altFor = (a: { title: string; alt: string | null }) => a.alt ?? `${a.title}, custom tattoo artwork by O.Z.INK`;
+const phrase = 'Custom tattoos built to outlast trends.';
+const IG_DM = 'https://ig.me/m/o_z.ink';
+const IG_PROFILE = 'https://www.instagram.com/o_z.ink/';
 
 const description =
   'Boston-born tattoo artist based in Lynn, MA. Over 15 years of experience in custom work, cover-ups, black and grey, and color tattoos.';
@@ -20,12 +22,12 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
   <meta charset="UTF-8">
   <meta name="build" content={import.meta.env.PUBLIC_BUILD_ID ?? "dev"}>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>O-Z.INK — Tattoos ※ Artwork | Lynn, MA</title>
+  <title>O.Z.INK — Tattoos ※ Artwork | Lynn, MA</title>
   <meta name="description" content={description}>
   <meta name="theme-color" content="#000000">
   <link rel="canonical" href="https://o-z.ink/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="O-Z.INK — Tattoos ※ Artwork">
+  <meta property="og:title" content="O.Z.INK — Tattoos ※ Artwork">
   <meta property="og:description" content={description}>
   <meta property="og:url" content="https://o-z.ink/">
   <meta property="og:image" content="https://o-z.ink/og.jpg">
@@ -37,7 +39,7 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
   <a class="skip-link" href="#work">Skip to portfolio</a>
 
   <header class="site-header">
-    <a class="wordmark" href="#top" aria-label="o-z.ink, back to top">o-z.ink</a>
+    <a class="wordmark" href="#top" aria-label="o.z.ink, back to top">o.z.ink</a>
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"><i></i><i></i></button>
     <nav id="site-nav" class="nav" aria-label="Primary">
       <a href="#work">Work</a>
@@ -50,9 +52,9 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-meta">
         <p class="eyebrow">Lynn, MA <b>※</b> Boston-born</p>
-        <p class="hero-tag">Custom tattoos built to outlast trends.</p>
+        <p class="hero-tag" id="hero-tag" hidden={live}>{phrase}</p>
         <div class="hero-actions">
-          <a class="btn solid" href="mailto:360ozink@gmail.com">Book a consultation</a>
+          <a class="btn solid" href={IG_DM} target="_blank" rel="noopener">Book a consultation</a>
           <a class="link-arrow" href="#work">View the work ↓</a>
         </div>
       </div>
@@ -65,10 +67,9 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
           alt={live ? "" : altFor(featured)}
           fetchpriority="high"
         >
-        <figcaption>{live ? "" : `01 — ${featured.title}`}</figcaption>
       </figure>
       <div class="hero-title">
-        <h1 id="hero-title">o-z.ink</h1>
+        <h1 id="hero-title">o.z.ink</h1>
         <p class="eyebrow" style="margin-top:1.4rem">Tattoos <b>※</b> Artwork</p>
       </div>
     </section>
@@ -86,8 +87,8 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
 
     <section id="work" class="section" aria-labelledby="work-title">
       <div class="section-head reveal">
-        <h2 id="work-title">Selected <em>work</em></h2>
-        <p class="eyebrow">{artworks.length} pieces <b>※</b> tap to view</p>
+        <h2 id="work-title">The <em>Works</em></h2>
+        <p class="eyebrow">Tap to view</p>
       </div>
       <div class="work-grid" id="work-grid" data-live={live ? "true" : undefined} data-supabase-url={live ? import.meta.env.PUBLIC_SUPABASE_URL : undefined} data-supabase-key={live ? import.meta.env.PUBLIC_SUPABASE_ANON_KEY : undefined}>
         {!live && artworks.map((a, i) => (
@@ -111,7 +112,7 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
                   decoding="async"
                 >
               </div>
-              <div class="piece-cap"><h3>{a.title}</h3><span>{num(i)}</span></div>
+              <div class="piece-cap"><h3>{a.title}</h3></div>
             </button>
           </article>
         ))}
@@ -122,7 +123,7 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
     <section id="artist" class="section artist" aria-labelledby="artist-title">
       <div class="section-head reveal">
         <h2 id="artist-title">The <em>artist</em></h2>
-        <p class="eyebrow">O-Z.INK</p>
+        <p class="eyebrow">O.Z.INK</p>
       </div>
       <div class="artist-grid">
         <p class="artist-lead reveal">
@@ -142,34 +143,34 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
       <p class="eyebrow reveal">Consultations <b>※</b> Questions</p>
       <h2 id="book-title" class="reveal" style="margin-top:1.4rem">Book a <em>session</em></h2>
       <p class="reveal">Looking to get your next tattoo? Reach out to book a consultation or to ask any questions.</p>
-      <a class="btn solid reveal" href="mailto:360ozink@gmail.com">Contact me</a>
-      <a class="book-mail reveal" href="mailto:360ozink@gmail.com">360ozink@gmail.com</a>
+      <a class="btn solid reveal" href={IG_DM} target="_blank" rel="noopener">Message me on Instagram</a>
+      <a class="book-mail reveal" href={IG_PROFILE} target="_blank" rel="noopener">@o_z.ink</a>
     </section>
   </main>
 
   <footer class="site-footer">
-    <a class="wordmark" href="#top">o-z.ink</a>
+    <a class="wordmark" href="#top">o.z.ink</a>
     <p>Tattoos ※ Artwork</p>
-    <p>&copy; 2026 O-Z.Ink. All rights reserved.</p>
+    <p>&copy; 2026 O.Z.Ink. All rights reserved.</p>
   </footer>
 
   <dialog id="lightbox" class="lightbox" aria-label="Artwork viewer">
     <div class="lb-top">
-      <span class="lb-count" aria-live="polite"></span>
       <button class="lb-btn lb-close" type="button" aria-label="Close viewer">✕</button>
     </div>
     <div class="lb-stage">
-      <button class="lb-btn lb-nav lb-prev" type="button" aria-label="Previous artwork">←</button>
+      <button class="lb-btn lb-nav lb-prev" type="button" aria-label="Previous">←</button>
       <img alt="" decoding="async">
       <video class="lb-video" muted loop playsinline preload="none" hidden aria-label="Video player"></video>
       <div class="lb-vctrl" hidden>
         <button class="lb-btn lb-play" type="button" aria-label="Pause video">❚❚</button>
         <button class="lb-btn lb-full" type="button" aria-label="Fullscreen">⛶</button>
       </div>
-      <button class="lb-btn lb-nav lb-next" type="button" aria-label="Next artwork">→</button>
+      <button class="lb-btn lb-nav lb-next" type="button" aria-label="Next">→</button>
     </div>
     <div class="lb-bottom">
       <span class="lb-title"></span>
+      <span class="lb-dots" aria-hidden="true"></span>
       <span class="lb-hint">Swipe to browse</span>
     </div>
   </dialog>

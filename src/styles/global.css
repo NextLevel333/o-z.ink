@@ -226,7 +226,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .piece-badge { position: absolute; left: 0.7rem; bottom: 0.7rem; font: 0.62rem/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; padding: 0.35rem 0.5rem; background: rgba(0, 0, 0, 0.7); border: 1px solid var(--line); pointer-events: none; }
 .lb-stage img.is-swapping { opacity: 0; transform: scale(0.985); }
 .lb-title { font-family: var(--serif); font-size: clamp(1.3rem, 3vw, 2rem); }
-.lb-count { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.2em; color: var(--violet-soft); }
+.lb-top { justify-content: flex-end; }
+.lb-dots { display: flex; gap: 0.45rem; align-items: center; }
+.lb-dots[hidden] { display: none; }
+.lb-dots i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--bone-dim); opacity: 0.6; }
+.lb-dots i.is-on { background: var(--bone); border-color: var(--bone); opacity: 1; }
+.piece-stack { position: absolute; top: 0.7rem; right: 0.7rem; width: 30px; height: 30px; display: grid; place-items: center; color: var(--bone); background: rgba(0, 0, 0, 0.7); border: 1px solid var(--line); pointer-events: none; }
 .lb-btn { width: 48px; height: 48px; border: 1px solid var(--line); display: grid; place-items: center; font-size: 1.2rem; transition: border-color 0.25s, background 0.25s; }
 .lb-btn:hover { border-color: var(--violet); background: rgba(255, 255, 255, 0.08); }
 .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); }

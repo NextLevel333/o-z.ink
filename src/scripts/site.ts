@@ -44,40 +44,54 @@ if ('IntersectionObserver' in window) {
   reveals.forEach((el) => el.classList.add('is-in'));
 }
 
-// Lightbox.
+// Lightbox. One gallery card = one artwork = one or more slides (photos and videos). Videos are always silent.
+interface LbSlide {
+  kind: 'image' | 'video';
+  full: string;
+  video: string;
+}
 const box = document.querySelector<HTMLDialogElement>('#lightbox')!;
 const boxImg = box.querySelector<HTMLImageElement>('.lb-stage img')!;
 const boxVideo = box.querySelector<HTMLVideoElement>('.lb-stage video')!;
 const boxCtrl = box.querySelector<HTMLElement>('.lb-vctrl')!;
 const boxPlay = box.querySelector<HTMLButtonElement>('.lb-play')!;
 const boxTitle = box.querySelector<HTMLElement>('.lb-title')!;
-const boxCount = box.querySelector<HTMLElement>('.lb-count')!;
+const boxDots = box.querySelector<HTMLElement>('.lb-dots')!;
+const boxHint = box.querySelector<HTMLElement>('.lb-hint')!;
 const pieceList = () => [...document.querySelectorAll<HTMLButtonElement>('[data-piece]')];
 let pieces = pieceList();
-let index = 0;
+let index = 0; // artwork
+let slideIndex = 0; // attachment within the artwork
+let slides: LbSlide[] = [];
 let lastFocus: HTMLElement | null = null;
 
-function show(next: number, animate = true) {
-  index = (next + pieces.length) % pieces.length;
-  const piece = pieces[index];
+function slidesOf(piece: HTMLButtonElement): LbSlide[] {
+  try {
+    const parsed = JSON.parse(piece.dataset.media ?? '') as LbSlide[];
+    if (Array.isArray(parsed) && parsed.length) return parsed;
+  } catch {
+    /* single-media card */
+  }
+  return [{ kind: piece.dataset.video ? 'video' : 'image', full: piece.dataset.full!, video: piece.dataset.video ?? '' }];
+}
+
+function renderSlide(animate: boolean) {
+  const slide = slides[slideIndex];
   const swap = () => {
-    const src = piece.dataset.video;
     boxVideo.pause();
     boxVideo.removeAttribute('src');
-    boxVideo.hidden = !src;
-    boxImg.hidden = Boolean(src);
-    boxCtrl.hidden = !src;
-    if (src) {
-      boxVideo.poster = piece.dataset.full!;
-      boxVideo.src = src;
+    boxVideo.hidden = slide.kind !== 'video' || !slide.video;
+    boxImg.hidden = !boxVideo.hidden;
+    boxCtrl.hidden = boxVideo.hidden;
+    if (!boxVideo.hidden) {
+      boxVideo.poster = slide.full;
+      boxVideo.src = slide.video;
       boxVideo.muted = true; // artwork videos are always silent
       void boxVideo.play().catch(() => undefined);
     } else {
-      boxImg.src = piece.dataset.full!;
+      boxImg.src = slide.full;
     }
-    boxImg.alt = piece.dataset.alt ?? '';
-    boxTitle.textContent = piece.dataset.title ?? '';
-    boxCount.textContent = `${String(index + 1).padStart(2, '0')} / ${String(pieces.length).padStart(2, '0')}`;
+    boxImg.alt = pieces[index].dataset.alt ?? '';
     boxImg.classList.remove('is-swapping');
   };
   if (animate) {
@@ -86,10 +100,38 @@ function show(next: number, animate = true) {
   } else {
     swap();
   }
-  // Warm the neighbours so swiping feels instant.
-  for (const n of [index + 1, index - 1]) {
-    const p = pieces[(n + pieces.length) % pieces.length];
-    if (!p.dataset.video) new Image().src = p.dataset.full!;
+  boxDots.hidden = slides.length < 2;
+  boxDots.replaceChildren(
+    ...slides.map((_, i) => {
+      const dot = document.createElement('i');
+      if (i === slideIndex) dot.className = 'is-on';
+      return dot;
+    }),
+  );
+  boxHint.textContent = slides.length > 1 ? 'Swipe for more' : 'Swipe to browse';
+  // Only photos of the same artwork are warmed; further videos load when reached.
+  for (const n of [slideIndex + 1, slideIndex - 1]) {
+    const next = slides[(n + slides.length) % slides.length];
+    if (next && next.kind === 'image' && slides.length > 1) new Image().src = next.full;
+  }
+}
+
+function show(next: number, animate = true) {
+  index = (next + pieces.length) % pieces.length;
+  const piece = pieces[index];
+  slides = slidesOf(piece);
+  slideIndex = Math.min(Number(piece.dataset.start ?? 0) || 0, slides.length - 1);
+  boxTitle.textContent = piece.dataset.title ?? '';
+  renderSlide(animate);
+}
+
+/** Within an artwork with several attachments, navigation moves between them; otherwise between artworks. */
+function step(dir: 1 | -1) {
+  if (slides.length > 1) {
+    slideIndex = (slideIndex + dir + slides.length) % slides.length;
+    renderSlide(true);
+  } else {
+    show(index + dir);
   }
 }
 
@@ -128,11 +170,11 @@ document.addEventListener('click', (e) => {
   open(pieces.indexOf(btn), btn);
 });
 box.querySelector('.lb-close')!.addEventListener('click', close);
-box.querySelector('.lb-prev')!.addEventListener('click', () => show(index - 1));
-box.querySelector('.lb-next')!.addEventListener('click', () => show(index + 1));
+box.querySelector('.lb-prev')!.addEventListener('click', () => step(-1));
+box.querySelector('.lb-next')!.addEventListener('click', () => step(1));
 box.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowRight') show(index + 1);
-  if (e.key === 'ArrowLeft') show(index - 1);
+  if (e.key === 'ArrowRight') step(1);
+  if (e.key === 'ArrowLeft') step(-1);
 });
 
 // Click on the empty backdrop area closes; swipe left/right navigates.
@@ -149,5 +191,5 @@ stage.addEventListener('pointerdown', (e) => {
 stage.addEventListener('pointerup', (e) => {
   const dx = e.clientX - startX;
   const dy = e.clientY - startY;
-  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) show(index + (dx < 0 ? 1 : -1));
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
 });

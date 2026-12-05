@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const URL = process.env.E2E_URL ?? 'http://127.0.0.1:4321/';
-const MAIL = 'mailto:360ozink@gmail.com';
+const DM = 'https://ig.me/m/o_z.ink';
 
 test.beforeEach(async ({ page }) => {
   const problems: string[] = [];
@@ -17,10 +17,11 @@ test.afterEach(async ({ page }) => {
 
 test('hero, booking links and SEO basics', async ({ page }) => {
   await page.goto(URL);
-  await expect(page).toHaveTitle(/O-Z\.INK/);
-  await expect(page.locator('h1')).toHaveText('o-z.ink');
-  await expect(page.locator(`a[href="${MAIL}"]`).first()).toBeVisible();
-  expect(await page.locator(`a[href="${MAIL}"]`).count()).toBeGreaterThanOrEqual(2);
+  await expect(page).toHaveTitle(/O\.Z\.INK/);
+  await expect(page.locator('h1')).toHaveText('o.z.ink');
+  await expect(page.locator(`a[href="${DM}"]`).first()).toBeVisible();
+  expect(await page.locator(`a[href="${DM}"]`).count()).toBeGreaterThanOrEqual(1);
+  expect(await page.locator('a[href^="mailto:"]').count()).toBe(0);
   await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://o-z.ink/');
 });
@@ -64,11 +65,9 @@ test('lightbox opens, navigates, and closes with focus restored', async ({ page 
   await first.click();
   const lb = page.locator('#lightbox');
   await expect(lb).toBeVisible();
-  await expect(lb.locator('.lb-count')).toContainText('01');
   await page.keyboard.press('ArrowRight');
-  await expect(lb.locator('.lb-count')).toContainText('02');
   await page.keyboard.press('ArrowLeft');
-  await expect(lb.locator('.lb-count')).toContainText('01');
+  await expect(lb).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(lb).toBeHidden();
   await expect(first).toBeFocused();

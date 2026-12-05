@@ -2,7 +2,7 @@ import { ACCEPT, HEIC_HELP, processImage, validateFile } from './image';
 import { VIDEO_ACCEPT, VIDEO_HELP, isVideoFile, processVideo } from './video';
 import { isPlausibleSupabaseKey } from './auth-errors';
 import { LEGACY_COUNT } from './legacy-import';
-import { STATUS_LABEL, type AdminArtwork, type ArtworkPatch, type AdminStore, type AuthState, type SessionInfo, type SiteSettings, type Status } from './types';
+import { STATUS_LABEL, type AdminArtwork, type ArtworkPatch, type AdminStore, type AuthState, type MainImage, type MediaInput, type SessionInfo, type SiteSettings, type Status } from './types';
 
 const root = document.getElementById('admin-root') as HTMLElement;
 const SITE = '/';
@@ -40,13 +40,16 @@ let filter: Filter = 'all';
 let jobs: Job[] = [];
 let jobSeq = 0;
 let working = false;
+let main: MainImage | null = null;
+let combine = false;
+let replaceTarget: { artId: string; mediaId: string } | null = null;
 
 /* ------------------------------------------------------------------ boot */
 async function start() {
   const url = import.meta.env.PUBLIC_SUPABASE_URL as string | undefined;
   const key = import.meta.env.PUBLIC_SUPABASE_ANON_KEY as string | undefined;
   if (url && key && !isPlausibleSupabaseKey(key)) {
-    root.innerHTML = `<div class="auth"><div class="auth-card"><p class="eyebrow">o-z.ink admin</p><h1>Invalid <em>configuration</em></h1>
+    root.innerHTML = `<div class="auth"><div class="auth-card"><p class="eyebrow">o.z.ink admin</p><h1>Invalid <em>configuration</em></h1>
       <p class="hint">This build contains a malformed Supabase key. Rebuild with the full PUBLIC_SUPABASE_ANON_KEY.</p></div></div>`;
     return;
   }
@@ -55,7 +58,7 @@ async function start() {
   } else if (import.meta.env.PUBLIC_ADMIN_DEMO === 'true') {
     store = (await import('./mock-store')).createMockStore();
   } else {
-    root.innerHTML = `<div class="auth"><div class="auth-card"><p class="eyebrow">o-z.ink admin</p><h1>Not <em>configured</em></h1>
+    root.innerHTML = `<div class="auth"><div class="auth-card"><p class="eyebrow">o.z.ink admin</p><h1>Not <em>configured</em></h1>
       <p class="hint">This build has no backend connection. Set PUBLIC_SUPABASE_URL and PUBLIC_SUPABASE_ANON_KEY (see docs/ADMIN.md).</p></div></div>`;
     return;
   }
@@ -89,6 +92,26 @@ async function refreshAuth() {
 
 async function loadData() {
   [artworks, settings] = await Promise.all([store.listArtworks(), store.getSettings()]);
+  main = await store.getMain().catch(() => null);
+  // First run after the upgrade: the Main slot starts as the image the website currently shows on the landing page.
+  if (main && !main.set && store.initMain) main = (await store.initMain().catch(() => null)) ?? main;
+}
+
+function mainSlotHtml(): string {
+  const ready = store.mainEnabled;
+  return `<section class="panel main-slot" id="main-slot" aria-labelledby="main-title">
+    <div class="main-prev">${main?.url ? `<img src="${esc(main.url)}" alt="Current Main image" id="main-img">` : '<span class="hint">No Main image yet</span>'}</div>
+    <div class="main-info">
+      <p class="eyebrow">Landing page</p><h2 id="main-title">Main</h2>
+      <p class="hint">${
+        ready
+          ? 'The big image on your home page. It is separate from the gallery: reordering or unpublishing artwork never changes it.'
+          : 'Not enabled on the database yet. Run supabase/migrations/20261205000000_multi_media_main_phrase.sql in the Supabase SQL Editor (see docs/ADMIN.md).'
+      }</p>
+      <div class="actions" style="margin:0"><button class="btn primary" type="button" data-act="pick-main" ${ready ? '' : 'disabled'}>${main?.set ? 'Replace Main image' : 'Upload Main image'}</button></div>
+      <input type="file" id="file-main" accept="${ACCEPT}" hidden>
+      <p class="hint" id="main-status" role="status" aria-live="polite"></p>
+    </div></section>`;
 }
 
 /* ------------------------------------------------------------------ auth screens */
@@ -100,7 +123,7 @@ const demoBar = () =>
     : '';
 
 const card = (inner: string) =>
-  `${demoBar()}<main class="auth"><div class="auth-card"><div class="mark">o-z.ink</div>${inner}</div></main>`;
+  `${demoBar()}<main class="auth"><div class="auth-card"><div class="mark">o.z.ink</div>${inner}</div></main>`;
 
 async function renderAuth(s: AuthState, error = '') {
   const err = `<p class="form-error" role="alert" id="form-error">${esc(error)}</p>`;
@@ -164,7 +187,7 @@ function renderShell() {
   ).join('');
   root.innerHTML = `${demoBar()}
     <div class="shell">
-      <aside class="side"><div class="mark">o-z.ink</div>
+      <aside class="side"><div class="mark">o.z.ink</div>
         <nav class="nav" aria-label="Dashboard">${nav}</nav>
         <div class="side-foot">
           <span>${esc(session.email)}</span>
@@ -173,7 +196,7 @@ function renderShell() {
         </div>
       </aside>
       <div>
-        <header class="topbar"><div class="mark">o-z.ink</div>
+        <header class="topbar"><div class="mark">o.z.ink</div>
           <span><a href="${SITE}" target="_blank" rel="noopener" class="hint">Site ↗</a> <button class="btn quiet" data-act="signout" type="button" style="min-height:36px;padding:0 .5rem">Sign out</button></span></header>
         <main class="main" id="main" tabindex="-1">${renderView()}</main>
       </div>
@@ -233,6 +256,7 @@ function libraryHtml() {
   const chip = (f: Filter, label: string, n: number) =>
     `<button class="chip" type="button" data-act="filter" data-filter="${f}" aria-pressed="${filter === f}">${label} ${n}</button>`;
   return `<div class="page-head"><p class="eyebrow">Gallery order = website order</p><h1>Artwork <em>library</em></h1></div>
+    ${libraryTopHtml()}
     <div class="toolbar">
       <label class="field"><span class="sr-only">Search artwork</span><input type="search" id="search" placeholder="Search by title" value="${esc(query)}" autocomplete="off"></label>
       <div class="chips" role="group" aria-label="Filter by status">
@@ -242,6 +266,8 @@ function libraryHtml() {
     </div>
     <ul class="list" id="list"></ul>`;
 }
+
+const libraryTopHtml = () => `${mainSlotHtml()}<p class="eyebrow" style="margin:0 0 .6rem">Gallery artwork (numbered)</p>`;
 
 const reorderable = () => filter === 'all' && !query.trim();
 
@@ -277,7 +303,7 @@ function renderList() {
         ${drag ? '<span class="handle" data-handle aria-hidden="true" title="Drag to reorder">⠿</span>' : ''}
         <button class="open" type="button" data-act="open" data-id="${id}" aria-label="Edit ${title}">
           <img class="thumb" src="${esc(a.thumbUrl)}" alt="" loading="lazy" decoding="async">
-          <span class="meta"><b>${title}</b><span class="line"><span class="badge ${a.status}">${STATUS_LABEL[a.status]}</span>${a.kind === 'video' ? '<span class="kind" title="Video">▶ Video</span>' : ''}${a.featured ? '<span class="star" title="Featured">★ Featured</span>' : ''}</span></span>
+          <span class="meta"><b>${drag ? `<span class="num">${String(i + 1).padStart(2, '0')}</span> ` : ''}${title}</b><span class="line">${a.media.length > 1 ? `<span class="kind" title="Several photos and videos">▤ ${a.media.length}</span>` : ''}<span class="badge ${a.status}">${STATUS_LABEL[a.status]}</span>${a.kind === 'video' ? '<span class="kind" title="Video">▶ Video</span>' : ''}${a.featured ? '<span class="star" title="Featured">★ Featured</span>' : ''}</span></span>
         </button>
         ${drag ? `<span class="ctl"><button class="icon-btn" type="button" data-act="up" data-id="${id}" aria-label="Move ${title} up" ${i === 0 ? 'disabled' : ''}>↑</button><button class="icon-btn" type="button" data-act="down" data-id="${id}" aria-label="Move ${title} down" ${i === items.length - 1 ? 'disabled' : ''}>↓</button></span>` : ''}
       </li>`;
@@ -300,6 +326,7 @@ function uploadHtml() {
       <input type="file" id="file-cam" accept="image/*" capture="environment" hidden>
       <input type="file" id="file-vid" accept="video/*" capture="environment" hidden>
     </div>
+    <label class="check" style="margin-top:1rem"><input type="checkbox" id="combine" ${combine ? 'checked' : ''}> Put all selected files into one artwork (one gallery card with several photos and videos)</label>
     <details class="panel" style="margin-top:1.2rem"><summary>Photo not uploading? iPhone HEIC help</summary><p class="hint" style="margin-top:.6rem">${esc(HEIC_HELP)}</p></details>
     <details class="panel" style="margin-top:.8rem"><summary>Video not uploading? Format help</summary><p class="hint" style="margin-top:.6rem">${esc(VIDEO_HELP)} Compression happens in your browser while the clip plays once, so keep this tab open and in front until it finishes.</p></details>
     <ul class="queue" id="queue" aria-live="polite"></ul>`;
@@ -322,10 +349,12 @@ function siteHtml() {
   const s = settings!;
   return `<div class="page-head"><p class="eyebrow">Biography &amp; booking</p><h1>Site <em>information</em></h1></div>
     <form class="form" data-form="site">
+      <label class="field"><span>Main Page Phrase</span><input type="text" name="phrase" value="${esc(s.phrase)}" maxlength="200" placeholder="e.g. Custom tattoos built to outlast trends." ${store.mainEnabled ? '' : 'disabled'}>
+        <small class="hint">Shown under the location on your home page. Promotions, a short quote or any phrase. Leave empty to hide it. ${store.mainEnabled ? '' : 'Requires the latest database migration (docs/ADMIN.md).'}</small></label>
       <label class="field"><span>Artist biography</span><textarea name="bio" rows="6" maxlength="4000" >${esc(s.bio)}</textarea>
         <small class="hint">Wrap a phrase in *asterisks* to show it in violet italics.</small></label>
       <div class="two">
-        <label class="field"><span>Booking email</span><input type="email" name="email" value="${esc(s.email)}" maxlength="200"></label>
+        <label class="field"><span>Private contact email (not shown on the website)</span><input type="email" name="email" value="${esc(s.email)}" maxlength="200"></label>
         <label class="field"><span>Location</span><input type="text" name="location" value="${esc(s.location)}" maxlength="120"></label>
       </div>
       <label class="field"><span>Booking message</span><textarea name="bookingNote" rows="3" maxlength="1000">${esc(s.bookingNote)}</textarea></label>
@@ -370,6 +399,88 @@ function confirmBox(title: string, text: string, action: string, danger = false)
   });
 }
 
+function mediaStripHtml(a: AdminArtwork): string {
+  const id = esc(a.id);
+  const many = a.media.length > 1;
+  const locked = a.status === 'archived' || !store.mediaEnabled;
+  return a.media
+    .map((m, i) => {
+      const mid = esc(m.id);
+      const btn = (act: string, label: string, extra = '', disabled = locked) =>
+        `<button class="btn quiet" type="button" data-act="${act}" data-id="${id}" data-mid="${mid}" ${disabled ? 'disabled' : ''} ${extra}>${label}</button>`;
+      return `<li class="mitem" data-mid="${mid}">
+        <button class="mthumb" type="button" data-act="media-preview" data-id="${id}" data-mid="${mid}" aria-label="Preview attachment ${i + 1}"><img src="${esc(m.thumbUrl)}" alt="" loading="lazy"></button>
+        <span class="mmeta"><b>${i + 1}.</b> ${m.kind === 'video' ? '▶ Video' : 'Photo'}${m.isCover ? ' · ★ Cover' : ''}</span>
+        <span class="mctl">
+          ${btn('media-left', '←', `aria-label="Move earlier"`, locked || i === 0)}${btn('media-right', '→', `aria-label="Move later"`, locked || i === a.media.length - 1)}
+          ${many && !m.isCover ? btn('media-cover', 'Make cover') : ''}
+          ${btn('media-replace', 'Replace')}
+          ${btn('media-remove', 'Remove', '', locked || !many)}
+        </span></li>`;
+    })
+    .join('');
+}
+
+async function toInput(file: File, onText: (text: string) => void): Promise<MediaInput> {
+  if (isVideoFile(file)) {
+    if (!store.videoEnabled) throw new Error('Video support is not enabled on the database yet. Run supabase/migrations/20261204000000_video_support.sql (see docs/ADMIN.md).');
+    return { video: await processVideo(file, (_fraction, text) => onText(text)) };
+  }
+  const problem = validateFile(file);
+  if (problem) throw new Error(problem);
+  return { image: await processImage(file, (done, total) => onText(`Optimizing ${done} of ${total}…`)) };
+}
+
+async function refreshArtwork(artId: string) {
+  artworks = await store.listArtworks();
+  const a = artworks.find((x) => x.id === artId);
+  const strip = $('#media-strip');
+  if (a && strip) strip.innerHTML = mediaStripHtml(a);
+  const pic = $<HTMLImageElement>('#ed-pic');
+  if (a && pic) pic.src = a.thumbUrl;
+  if (view === 'library') renderList();
+}
+
+async function attach(artId: string, files: File[]) {
+  const status = $('#media-status');
+  const failures: string[] = [];
+  let added = 0;
+  for (const [i, f] of files.entries()) {
+    const label = `${i + 1} of ${files.length}: ${f.name || 'file'}`;
+    try {
+      const input = await toInput(f, (t) => status && (status.textContent = `${label} · ${t}`));
+      await store.addMedia(artId, input, (fraction) => status && (status.textContent = `${label} · Uploading ${Math.round(fraction * 100)}%`));
+      added++;
+    } catch (e) {
+      failures.push(`${f.name || 'file'}: ${msg(e)}`);
+    }
+  }
+  await refreshArtwork(artId).catch(() => undefined);
+  if (status) status.textContent = failures.join(' · ');
+  if (added) toast(`Added ${added} attachment${added === 1 ? '' : 's'}`);
+  if (failures.length) toast(failures[0], 'error');
+}
+
+async function mediaOp(artId: string, fn: () => Promise<void>, done: string) {
+  await guarded(async () => {
+    await fn();
+    await refreshArtwork(artId);
+    toast(done);
+  });
+}
+
+async function openMediaPreview(artId: string, mediaId: string) {
+  const a = artworks.find((x) => x.id === artId);
+  const m = a?.media.find((x) => x.id === mediaId);
+  if (!a || !m) return;
+  const urls = await store.mediaUrl(artId, mediaId, 1200).catch(() => ({ image: '', video: '' }));
+  dialog(
+    `<div class="dlg"><div class="dlg-head"><div><p class="eyebrow">Private preview</p><h2>${esc(a.title || 'Untitled')}</h2></div><button class="icon-btn" type="button" data-act="close-dlg" aria-label="Close">✕</button></div>
+      <div class="preview-stage">${urls.video ? `<video controls muted loop playsinline preload="metadata" poster="${esc(urls.image || m.thumbUrl)}" src="${esc(urls.video)}"></video>` : `<img src="${esc(urls.image || m.thumbUrl)}" alt="">`}</div></div>`,
+    `Preview of ${a.title}`,
+  );
+}
+
 async function openEditor(id: string) {
   const a = artworks.find((x) => x.id === id);
   if (!a) return;
@@ -395,6 +506,16 @@ async function openEditor(id: string) {
           <label class="check"><input type="checkbox" name="featured" ${a.featured ? 'checked' : ''} ${archived ? 'disabled' : ''}> Feature on the homepage (published work only)</label>
           <p class="form-error" role="alert" id="form-error"></p>
         </div>
+      </div>
+      <div class="media-section">
+        <span class="field-label">Photos &amp; videos <small class="hint">· one gallery card, swipeable on the website</small></span>
+        <ul class="media-strip" id="media-strip">${mediaStripHtml(a)}</ul>
+        <div class="actions" style="margin:.6rem 0 0">
+          <button class="btn" type="button" data-act="media-add" data-id="${esc(a.id)}" ${archived || !store.mediaEnabled ? 'disabled' : ''}>Add photos or videos</button>
+        </div>
+        <input type="file" id="file-add" data-id="${esc(a.id)}" accept="${ACCEPT},${VIDEO_ACCEPT}" multiple hidden>
+        <input type="file" id="file-replace" accept="${ACCEPT},${VIDEO_ACCEPT}" hidden>
+        <p class="hint" id="media-status" role="status" aria-live="polite">${store.mediaEnabled ? '' : 'Several photos and videos per artwork need the latest database migration (docs/ADMIN.md).'}</p>
       </div>
       <div class="dlg-actions">
         <div>
@@ -568,6 +689,25 @@ document.addEventListener('pointerdown', (e) => {
   if (h) startDrag(e, h);
 });
 
+async function uploadMain(file: File) {
+  const status = $('#main-status');
+  const set = (text: string) => status && (status.textContent = text);
+  try {
+    if (isVideoFile(file)) throw new Error('The Main image must be a photo.');
+    const problem = validateFile(file);
+    if (problem) throw new Error(problem);
+    set('Optimizing…');
+    const image = await processImage(file, (done, total) => set(`Optimizing ${done} of ${total}…`));
+    set('Uploading…');
+    main = await store.setMain(image);
+    $('#main-slot')!.outerHTML = mainSlotHtml();
+    toast('Main image updated');
+  } catch (e) {
+    set(msg(e));
+    toast(msg(e), 'error');
+  }
+}
+
 /* uploads */
 function titleFromName(name: string) {
   const t = name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
@@ -578,17 +718,32 @@ async function addFiles(files: File[]) {
   for (const f of files) jobs.push({ id: ++jobSeq, name: f.name || 'Upload', state: 'queued', pct: 0, text: '' });
   const mine = jobs.slice(-files.length);
   renderQueue();
-  if (working) return void pending.push(...files.map((f, i) => [mine[i], f] as [Job, File]));
-  pending.push(...files.map((f, i) => [mine[i], f] as [Job, File]));
+  const group: { id?: string } | null = combine && files.length > 1 ? {} : null;
+  pending.push(...files.map((f, i) => [mine[i], f, group] as [Job, File, { id?: string } | null]));
+  if (working) return;
   working = true;
   while (pending.length) {
-    const [job, file] = pending.shift()!;
+    const [job, file, grp] = pending.shift()!;
     job.state = 'working';
     job.text = 'Optimizing…';
     renderQueue();
     try {
       let art: AdminArtwork;
-      if (isVideoFile(file)) {
+      if (grp?.id) {
+        // Remaining files of a combined upload become further attachments of the first artwork.
+        const input = await toInput(file, (text) => {
+          job.text = text;
+          renderQueue();
+        });
+        job.text = 'Uploading…';
+        job.pct = 80;
+        renderQueue();
+        await store.addMedia(grp.id, input, (f) => {
+          job.pct = 80 + Math.round(f * 20);
+          renderQueue();
+        });
+        art = { id: grp.id } as AdminArtwork;
+      } else if (isVideoFile(file)) {
         if (!store.videoEnabled) throw new Error('Video support is not enabled on the database yet. Run supabase/migrations/20261204000000_video_support.sql (see docs/ADMIN.md).');
         const video = await processVideo(file, (fraction, text) => {
           job.pct = Math.round(fraction * 60);
@@ -612,6 +767,7 @@ async function addFiles(files: File[]) {
         renderQueue();
         art = await store.createArtwork(titleFromName(file.name), image);
       }
+      if (grp && !grp.id) grp.id = art.id;
       job.state = 'done';
       job.pct = 100;
       job.text = 'Saved as a draft. Add details, then publish when ready.';
@@ -625,7 +781,7 @@ async function addFiles(files: File[]) {
   working = false;
   await reload(false).catch(() => undefined);
 }
-const pending: [Job, File][] = [];
+const pending: [Job, File, { id?: string } | null][] = [];
 
 /* ------------------------------------------------------------------ events */
 async function onClick(e: MouseEvent) {
@@ -665,6 +821,31 @@ async function onClick(e: MouseEvent) {
       return move(id, -1);
     case 'down':
       return move(id, 1);
+    case 'media-add':
+      return $<HTMLInputElement>('#file-add')?.click();
+    case 'media-preview':
+      return openMediaPreview(id, t.dataset.mid ?? '');
+    case 'media-replace':
+      replaceTarget = { artId: id, mediaId: t.dataset.mid ?? '' };
+      return $<HTMLInputElement>('#file-replace')?.click();
+    case 'media-cover':
+      return mediaOp(id, () => store.setCover(id, t.dataset.mid ?? ''), 'Cover updated');
+    case 'media-left':
+    case 'media-right': {
+      const ids = artworks.find((x) => x.id === id)!.media.map((m) => m.id);
+      const i = ids.indexOf(t.dataset.mid ?? '');
+      const j = i + (t.dataset.act === 'media-left' ? -1 : 1);
+      if (i < 0 || j < 0 || j >= ids.length) return;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      return mediaOp(id, () => store.reorderMedia(id, ids), 'Order saved');
+    }
+    case 'media-remove':
+      if (await confirmBox('Remove this attachment?', 'The photo or video is deleted from storage. The artwork keeps its other attachments.', 'Remove', true)) {
+        await mediaOp(id, () => store.removeMedia(id, t.dataset.mid ?? ''), 'Removed');
+      }
+      return;
+    case 'pick-main':
+      return $<HTMLInputElement>('#file-main')?.click();
     case 'pick-lib':
       return $<HTMLInputElement>('#file-lib')?.click();
     case 'pick-cam':
@@ -742,6 +923,7 @@ async function onSubmit(e: SubmitEvent) {
         location: String(data.get('location') ?? s.location),
         bookingNote: String(data.get('bookingNote') ?? s.bookingNote),
         instagram: String(data.get('instagram') ?? s.instagram),
+        phrase: String(data.get('phrase') ?? s.phrase),
       };
       await store.saveSettings(next);
       settings = next;
@@ -792,6 +974,34 @@ function onChange(e: Event) {
     if (files.length) void addFiles(files);
   }
   if (t.id === 'with-drafts') openGalleryPreview(t.checked);
+  if (t.id === 'combine') combine = t.checked;
+  if (t.id === 'file-add') {
+    const files = [...(t.files ?? [])];
+    t.value = '';
+    if (files.length) void attach(t.dataset.id!, files);
+  }
+  if (t.id === 'file-replace' && replaceTarget) {
+    const file = t.files?.[0];
+    const target = replaceTarget;
+    t.value = '';
+    if (file) {
+      const status = $('#media-status');
+      void (async () => {
+        try {
+          const input = await toInput(file, (text) => status && (status.textContent = text));
+          await mediaOp(target.artId, () => store.replaceMedia(target.artId, target.mediaId, input, (f) => status && (status.textContent = `Uploading ${Math.round(f * 100)}%`)), 'Replaced');
+        } catch (e) {
+          toast(msg(e), 'error');
+        }
+        if (status) status.textContent = '';
+      })();
+    }
+  }
+  if (t.id === 'file-main') {
+    const file = t.files?.[0];
+    t.value = '';
+    if (file) void uploadMain(file);
+  }
 }
 
 document.addEventListener('dragover', (e) => {

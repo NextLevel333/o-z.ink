@@ -37,7 +37,7 @@ export interface LegacyItem extends LegacyEntry {
   files: Record<(typeof WIDTHS)[number], Blob>;
 }
 
-export const legacyAlt = (title: string) => `${title}, custom tattoo artwork by O-Z.INK`;
+export const legacyAlt = (title: string) => `${title}, custom tattoo artwork by O.Z.INK`;
 
 /** The artwork that was published on the old site, in its original order (archived leftovers are not imported). */
 export function legacyEntries(): LegacyEntry[] {

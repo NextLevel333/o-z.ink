@@ -25,6 +25,19 @@ export interface AdminArtwork {
   /** Videos only: play silently on the public gallery when visible. Defaults to true. */
   autoplay?: boolean;
   durationSeconds?: number | null;
+  /** Photos and videos of this artwork in viewer order. Always at least one (legacy artwork is a single-media collection). */
+  media: AdminMedia[];
+}
+
+export interface AdminMedia {
+  id: string;
+  kind: MediaKind;
+  position: number;
+  isCover: boolean;
+  /** Small signed (or demo) image: a photo, or a video's poster. */
+  thumbUrl: string;
+  autoplay: boolean;
+  durationSeconds: number | null;
 }
 
 export type MediaKind = 'image' | 'video';
@@ -42,7 +55,17 @@ export interface SiteSettings {
   location: string;
   bookingNote: string;
   instagram: string;
+  /** Main Page Phrase shown on the landing page. Empty hides it. */
+  phrase: string;
 }
+
+export interface MainImage {
+  /** False until the Main slot has been created (the website then falls back to the first gallery artwork). */
+  set: boolean;
+  url: string;
+}
+
+export type MediaInput = { image: ProcessedImage } | { video: ProcessedVideo };
 
 export interface SessionInfo {
   userId: string;
@@ -104,6 +127,23 @@ export interface AdminStore {
   archive(id: string): Promise<void>;
   restore(id: string): Promise<void>;
   deletePermanently(id: string): Promise<void>;
+
+  /** False until the multi-media migration has been applied (always true in demo mode). */
+  readonly mediaEnabled: boolean;
+  addMedia(artworkId: string, input: MediaInput, onProgress?: (fraction: number) => void): Promise<void>;
+  /** Swaps the file but keeps the attachment's place and cover status. */
+  replaceMedia(artworkId: string, mediaId: string, input: MediaInput, onProgress?: (fraction: number) => void): Promise<void>;
+  removeMedia(artworkId: string, mediaId: string): Promise<void>;
+  reorderMedia(artworkId: string, orderedIds: string[]): Promise<void>;
+  setCover(artworkId: string, mediaId: string): Promise<void>;
+  mediaUrl(artworkId: string, mediaId: string, width: 800 | 1200): Promise<{ image: string; video: string }>;
+
+  /** The landing-page image, independent of the gallery. */
+  readonly mainEnabled: boolean;
+  getMain(): Promise<MainImage>;
+  setMain(image: ProcessedImage): Promise<MainImage>;
+  /** One-time: copies the image the website currently shows as the landing image into the Main slot. */
+  initMain?(): Promise<MainImage | null>;
 
   /** Supabase only: one-time, repeatable import of the artwork from the original website. */
   importLegacy?(onProgress: (done: number, total: number, title: string) => void): Promise<{ imported: number; skipped: number }>;

@@ -157,8 +157,7 @@ test.describe('structural and behavioural parity', () => {
     for (const archived of ['images/1.2.png', 'images/2.6.png', 'images/8.jpg']) {
       expect(astro.items.map((i) => i.src)).not.toContain(archived);
     }
-    expect(astro.mailto).toEqual([['mailto:360ozink@gmail.com', 'Contact Me']]);
-    expect(astro.mailto).toEqual(legacy.mailto);
+    expect(astro.mailto).toEqual([]);
     expect(astro.hero).toBe('translateY(150px)');
     expect(astro.hero).toBe(legacy.hero);
     expect(astro.revealedSome).toBe(legacy.revealedSome);

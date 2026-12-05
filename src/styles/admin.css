@@ -186,3 +186,21 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(4px); 
 
 /* Artwork videos are silent: hide the native volume controls. */
 video::-webkit-media-controls-mute-button, video::-webkit-media-controls-volume-slider, video::-webkit-media-controls-volume-slider-container { display: none; }
+
+/* Main image slot */
+.main-slot { grid-template-columns: 9rem 1fr; align-items: start; gap: 1.2rem; }
+.main-slot .main-prev { aspect-ratio: 4 / 5; background: var(--raise); display: grid; place-items: center; overflow: hidden; }
+.main-slot .main-prev img { width: 100%; height: 100%; object-fit: cover; }
+.main-info { display: grid; gap: 0.6rem; }
+@media (max-width: 520px) { .main-slot { grid-template-columns: 6.5rem 1fr; } }
+.row .meta b .num { font: 0.72rem var(--mono); letter-spacing: 0.14em; opacity: 0.6; margin-right: 0.3rem; }
+
+/* Attachments in the artwork editor */
+.media-section { display: grid; gap: 0.4rem; margin-top: 1rem; }
+.media-strip { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.mitem { display: grid; grid-template-columns: 3.4rem 1fr; gap: 0.3rem 0.7rem; align-items: center; padding: 0.4rem; background: var(--graphite); border: 1px solid var(--line); }
+.mitem .mthumb { width: 3.4rem; aspect-ratio: 4 / 5; padding: 0; background: var(--raise); }
+.mitem .mthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mitem .mmeta { font-size: 0.9rem; }
+.mitem .mctl { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.mitem .mctl .btn { min-height: 36px; padding: 0 0.6rem; }

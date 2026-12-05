@@ -3,7 +3,10 @@ import { restored, withFeatured, withOrder, withStatus } from './rules';
 import {
   AdminError,
   type AdminArtwork,
+  type AdminMedia,
   type AdminStore,
+  type MainImage,
+  type MediaInput,
   type ArtworkPatch,
   type AuthState,
   type ProcessedImage,
@@ -22,6 +25,7 @@ interface Persisted {
   signedIn: boolean;
   artworks: Record_[];
   settings: SiteSettings;
+  main: MainImage;
 }
 
 export interface KeyValueStorage {
@@ -38,6 +42,17 @@ const memory = (): KeyValueStorage => {
 
 const now = () => new Date().toISOString();
 
+const single = (id: string, thumbUrl: string): AdminMedia[] => [
+  { id: `m-${id}`, kind: 'image', position: 1, isCover: true, thumbUrl, autoplay: true, durationSeconds: null },
+];
+
+/** Keeps the artwork-level cover fields in step with its media list. */
+function withCover(a: Record_): Record_ {
+  const media = [...a.media].sort((x, y) => x.position - y.position).map((m, i) => ({ ...m, position: i + 1 }));
+  const cover = media.find((m) => m.isCover) ?? media[0];
+  return { ...a, media: media.map((m) => ({ ...m, isCover: m === cover })), thumbUrl: cover.thumbUrl, kind: cover.kind, autoplay: cover.autoplay, durationSeconds: cover.durationSeconds };
+}
+
 function seed(): Persisted {
   const published = (data.artworks as { id: string; slug: string; title: string; status: string; position: number }[])
     .filter((a) => a.status === 'published')
@@ -53,6 +68,7 @@ function seed(): Persisted {
       thumbUrl: `/art/${a.slug}-480.webp`,
       img: `/art/${a.slug}`,
       updatedAt: '2026-01-01T00:00:00.000Z',
+      media: single(a.id, `/art/${a.slug}-480.webp`),
     }));
   const extra = (n: number, slug: string, title: string, status: Status): Record_ => ({
     id: `demo-${n}`,
@@ -65,6 +81,7 @@ function seed(): Persisted {
     thumbUrl: `/art/${slug}-480.webp`,
     img: `/art/${slug}`,
     updatedAt: '2026-01-01T00:00:00.000Z',
+    media: single(`demo-${n}`, `/art/${slug}-480.webp`),
   });
   return {
     signedIn: false,
@@ -80,7 +97,9 @@ function seed(): Persisted {
       location: 'Lynn, MA',
       bookingNote: 'Looking to get your next tattoo? Reach out to book a consultation or to ask any questions.',
       instagram: '',
+      phrase: 'Custom tattoos built to outlast trends.',
     },
+    main: { set: true, url: published[0] ? `${published[0].img}-800.webp` : '' },
   };
 }
 
@@ -103,6 +122,10 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
     return seed();
   };
   let state = load();
+  // Demo data saved before multi-media support has no media lists or Main image.
+  state.artworks = state.artworks.map((a) => (a.media?.length ? a : withCover({ ...a, media: single(a.id, a.thumbUrl) })));
+  state.main ??= { set: false, url: '' };
+  state.settings.phrase ??= 'Custom tattoos built to outlast trends.';
   const videos = new Map<string, string>(); // demo only: object URLs live for this page session
   const save = () => {
     try {
@@ -119,6 +142,10 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
     const a = state.artworks.find((x) => x.id === id);
     if (!a) throw new AdminError('Artwork not found.');
     return a;
+  };
+  const replaceRecord = (next: Record_) => {
+    state.artworks = state.artworks.map((a) => (a.id === next.id ? { ...next, updatedAt: now() } : a));
+    save();
   };
   const replace = (id: string, next: AdminArtwork) => {
     state.artworks = state.artworks.map((a) => (a.id === id ? { ...next, img: a.img, updatedAt: now() } : a));
@@ -183,7 +210,9 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
         thumbUrl: dataUrl,
         img: dataUrl,
         updatedAt: now(),
+        media: [],
       };
+      art.media = single(art.id, dataUrl);
       state.artworks.push(art);
       save();
       return strip(art);
@@ -208,15 +237,17 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
         kind: 'video',
         autoplay: true,
         durationSeconds: video.durationSeconds,
+        media: [],
       };
-      videos.set(art.id, URL.createObjectURL(video.video));
+      art.media = [{ id: `m-${art.id}`, kind: 'video', position: 1, isCover: true, thumbUrl: dataUrl, autoplay: true, durationSeconds: video.durationSeconds }];
+      videos.set(art.media[0].id, URL.createObjectURL(video.video));
       state.artworks.push(art);
       save();
       return strip(art);
     },
     async videoUrl(id) {
       need();
-      return videos.get(id) ?? '';
+      return videos.get(withCover(find(id)).media.find((m) => m.isCover)!.id) ?? '';
     },
     async updateArtwork(id: string, patch: ArtworkPatch) {
       need();
@@ -225,6 +256,9 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
         throw new AdminError('A published piece needs a title.');
       }
       replace(id, { ...strip(a), ...patch });
+      if (patch.autoplay !== undefined) {
+        state.artworks = state.artworks.map((x) => (x.id === id ? withCover({ ...x, media: x.media.map((m) => (m.isCover ? { ...m, autoplay: patch.autoplay! } : m)) }) : x));
+      }
       save();
     },
     async setStatus(id, status) {
@@ -259,6 +293,72 @@ export function createMockStore(storage: KeyValueStorage = typeof localStorage =
       if (find(id).status !== 'archived') throw new AdminError('Archive the artwork before deleting it permanently.');
       state.artworks = state.artworks.filter((a) => a.id !== id);
       save();
+    },
+
+    mediaEnabled: true,
+    async addMedia(artworkId, input: MediaInput, onProgress) {
+      need();
+      const a = find(artworkId);
+      const poster = 'image' in input ? input.image : input.video.poster;
+      const variant = poster.variants.find((v) => v.width >= 480) ?? poster.variants[0];
+      const thumbUrl = await blobToDataUrl(variant.blob);
+      const id = `m-${crypto.randomUUID()}`;
+      const kind = 'image' in input ? 'image' : 'video';
+      if ('video' in input) videos.set(id, URL.createObjectURL(input.video.video));
+      onProgress?.(1);
+      const next = Math.max(0, ...a.media.map((m) => m.position)) + 1;
+      replaceRecord(withCover({ ...a, media: [...a.media, { id, kind, position: next, isCover: false, thumbUrl, autoplay: true, durationSeconds: 'video' in input ? input.video.durationSeconds : null }] }));
+    },
+    async replaceMedia(artworkId, mediaId, input, onProgress) {
+      need();
+      const a = find(artworkId);
+      const old = a.media.find((m) => m.id === mediaId);
+      if (!old) throw new AdminError('Attachment not found.');
+      const poster = 'image' in input ? input.image : input.video.poster;
+      const thumbUrl = await blobToDataUrl((poster.variants.find((v) => v.width >= 480) ?? poster.variants[0]).blob);
+      const id = `m-${crypto.randomUUID()}`;
+      if ('video' in input) videos.set(id, URL.createObjectURL(input.video.video));
+      onProgress?.(1);
+      const fresh: AdminMedia = { ...old, id, kind: 'image' in input ? 'image' : 'video', thumbUrl, durationSeconds: 'video' in input ? input.video.durationSeconds : null };
+      replaceRecord(withCover({ ...a, media: a.media.map((m) => (m.id === mediaId ? fresh : m)) }));
+    },
+    async removeMedia(artworkId, mediaId) {
+      need();
+      const a = find(artworkId);
+      if (a.media.length < 2) throw new AdminError('An artwork needs at least one photo or video. Add another before removing this one.');
+      const media = a.media.filter((m) => m.id !== mediaId);
+      replaceRecord(withCover({ ...a, media }));
+    },
+    async reorderMedia(artworkId, orderedIds) {
+      need();
+      const a = find(artworkId);
+      const byId = new Map(a.media.map((m) => [m.id, m]));
+      if (orderedIds.length !== a.media.length || orderedIds.some((i) => !byId.has(i))) throw new AdminError('Invalid order.');
+      replaceRecord(withCover({ ...a, media: orderedIds.map((i, n) => ({ ...byId.get(i)!, position: n + 1 })) }));
+    },
+    async setCover(artworkId, mediaId) {
+      need();
+      const a = find(artworkId);
+      replaceRecord(withCover({ ...a, media: a.media.map((m) => ({ ...m, isCover: m.id === mediaId })) }));
+    },
+    async mediaUrl(artworkId, mediaId, width) {
+      need();
+      const m = find(artworkId).media.find((x) => x.id === mediaId);
+      if (!m) return { image: '', video: '' };
+      return { image: m.thumbUrl.replace(/-480\.webp$/, `-${width}.webp`), video: videos.get(m.id) ?? '' };
+    },
+
+    mainEnabled: true,
+    async getMain() {
+      need();
+      return { ...state.main };
+    },
+    async setMain(image: ProcessedImage) {
+      need();
+      const variant = image.variants.find((v) => v.width >= 800) ?? image.variants[image.variants.length - 1];
+      state.main = { set: true, url: await blobToDataUrl(variant.blob) };
+      save();
+      return { ...state.main };
     },
 
     async getSettings() {
