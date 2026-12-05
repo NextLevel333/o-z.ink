@@ -56,6 +56,24 @@ async function load(el: HTMLElement) {
   const settingsP: Promise<Settings | null> = get('public_site_settings?select=phrase,main_version')
     .then(async (r) => (r.ok ? (((await r.json()) as Settings[])[0] ?? null) : null))
     .catch(() => null);
+  // Bio is read on its own so it works whether or not the latest migration has been applied.
+  const bioP: Promise<string | null> = get('public_site_settings?select=bio')
+    .then(async (r) => (r.ok ? (((await r.json()) as { bio?: string }[])[0]?.bio ?? null) : null))
+    .catch(() => null);
+  async function showBio() {
+    const el = document.querySelector<HTMLElement>('#artist-bio');
+    if (!el) return;
+    const text = ((await bioP) ?? '').trim();
+    // *phrase* renders as emphasis; everything else is plain text.
+    el.replaceChildren(...text.split(/\*([^*]+)\*/).map((part, i) => {
+      if (i % 2 === 0) return document.createTextNode(part);
+      const em = document.createElement('em');
+      em.textContent = part;
+      return em;
+    }));
+    el.hidden = !text;
+  }
+  void showBio();
   const mediaP: Promise<MediaRow[]> = get('public_artwork_media?select=id,artwork_id,kind,video_ext,autoplay,position,is_cover,prefix&order=position.asc')
     .then(async (r) => (r.ok ? ((await r.json()) as MediaRow[]) : []))
     .catch(() => []);

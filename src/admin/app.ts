@@ -350,13 +350,9 @@ function siteHtml() {
   return `<div class="page-head"><p class="eyebrow">Biography &amp; booking</p><h1>Site <em>information</em></h1></div>
     <form class="form" data-form="site">
       <label class="field"><span>Main Page Phrase</span><input type="text" name="phrase" value="${esc(s.phrase)}" maxlength="200" placeholder="e.g. Custom tattoos built to outlast trends." ${store.mainEnabled ? '' : 'disabled'}>
-        <small class="hint">Shown under the location on your home page. Promotions, a short quote or any phrase. Leave empty to hide it. ${store.mainEnabled ? '' : 'Requires the latest database migration (docs/ADMIN.md).'}</small></label>
+        <small class="hint">Shown on your home page. Promotions, a short quote or any phrase. Leave empty to hide it. ${store.mainEnabled ? '' : 'Requires the latest database migration (docs/ADMIN.md).'}</small></label>
       <label class="field"><span>Artist biography</span><textarea name="bio" rows="6" maxlength="4000" >${esc(s.bio)}</textarea>
         <small class="hint">Wrap a phrase in *asterisks* to show it in violet italics.</small></label>
-      <div class="two">
-        <label class="field"><span>Private contact email (not shown on the website)</span><input type="email" name="email" value="${esc(s.email)}" maxlength="200"></label>
-        <label class="field"><span>Location</span><input type="text" name="location" value="${esc(s.location)}" maxlength="120"></label>
-      </div>
       <label class="field"><span>Booking message</span><textarea name="bookingNote" rows="3" maxlength="1000">${esc(s.bookingNote)}</textarea></label>
       <label class="field"><span>Instagram handle</span><input type="text" name="instagram" value="${esc(s.instagram)}" maxlength="120" placeholder="@yourname"></label>
       <p class="form-error" role="alert" id="form-error"></p>

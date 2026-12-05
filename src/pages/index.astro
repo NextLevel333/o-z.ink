@@ -12,8 +12,7 @@ const phrase = 'Custom tattoos built to outlast trends.';
 const IG_DM = 'https://ig.me/m/o_z.ink';
 const IG_PROFILE = 'https://www.instagram.com/o_z.ink/';
 
-const description =
-  'Boston-born tattoo artist based in Lynn, MA. Over 15 years of experience in custom work, cover-ups, black and grey, and color tattoos.';
+const description = 'Tattoo artist specializing in custom work, cover-ups, black and grey, and color tattoos.';
 const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
 ---
 <!DOCTYPE html>
@@ -51,7 +50,6 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
   <main id="top">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-meta">
-        <p class="eyebrow">Lynn, MA <b>※</b> Boston-born</p>
         <p class="hero-tag" id="hero-tag" hidden={live}>{phrase}</p>
         <div class="hero-actions">
           <a class="btn solid" href={IG_DM} target="_blank" rel="noopener">Book a consultation</a>
@@ -70,7 +68,6 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
       </figure>
       <div class="hero-title">
         <h1 id="hero-title">o.z.ink</h1>
-        <p class="eyebrow" style="margin-top:1.4rem">Tattoos <b>※</b> Artwork</p>
       </div>
     </section>
 
@@ -126,13 +123,9 @@ const services = ['Custom work', 'Cover-ups', 'Black & grey', 'Color'];
         <p class="eyebrow">O.Z.INK</p>
       </div>
       <div class="artist-grid">
-        <p class="artist-lead reveal">
-          Boston-born tattoo artist based in Lynn, MA. Over 15 years of experience specializing in <em>custom work</em>, cover-ups, black and grey, and color tattoos.
+        <p class="artist-lead reveal" id="artist-bio" hidden={live}>
+          {!live && 'Tattoo artist specializing in custom work, cover-ups, black and grey, and color tattoos.'}
         </p>
-        <div class="artist-facts reveal">
-          <div class="fact"><strong>15+</strong><span>Years of experience</span></div>
-          <div class="fact"><strong>Lynn, MA</strong><span>Based in</span></div>
-        </div>
         <ul class="specialties reveal" aria-label="Specialties">
           {services.map((s) => <li>{s}</li>)}
         </ul>
