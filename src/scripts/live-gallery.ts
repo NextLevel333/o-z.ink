@@ -98,8 +98,10 @@ async function load(el: HTMLElement) {
     if (s && s.main_version != null) {
       try {
         const main = await sign(SIZES.map((w) => `site/main/${w}.webp`));
+        // ?v= busts any cached copy when the Main image is replaced.
+        const bust = (u: string) => `${u}${u.includes('?') ? '&' : '?'}v=${s.main_version}`;
         const src = pickFrom(main, 'site/main/', 800, 1200, 480);
-        if (src) pick = { src, srcset: srcsetFrom(main, 'site/main/') };
+        if (src) pick = { src: bust(src), srcset: srcsetFrom(main, 'site/main/').replace(/(\S+)(?= \d+w)/g, bust) };
       } catch {
         /* keep the fallback */
       }

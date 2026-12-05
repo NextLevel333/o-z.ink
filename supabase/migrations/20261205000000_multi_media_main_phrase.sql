@@ -48,6 +48,8 @@ create table if not exists public.artwork_media (
   constraint artwork_media_prefix_valid check (prefix in (artwork_id::text || '/', artwork_id::text || '/' || id::text || '/'))
 );
 create index if not exists artwork_media_artwork_idx on public.artwork_media (artwork_id, position);
+-- One media row per storage prefix: two rows can never share (or hijack) the same files.
+create unique index if not exists artwork_media_prefix_key on public.artwork_media (prefix);
 alter table public.artwork_media enable row level security;
 
 drop policy if exists artwork_media_admin_select on public.artwork_media;
@@ -74,9 +76,15 @@ where not exists (select 1 from public.artwork_media m where m.artwork_id = a.id
 
 -- Atomic helpers (security invoker: row level security still applies).
 create or replace function public.set_artwork_cover(p_artwork uuid, p_media uuid) returns void
-language sql security invoker set search_path = ''
+language plpgsql security invoker set search_path = ''
 as $$
+begin
+  -- An unknown media id must never clear the existing cover.
+  if not exists (select 1 from public.artwork_media where id = p_media and artwork_id = p_artwork) then
+    raise exception 'media % does not belong to artwork %', p_media, p_artwork using errcode = 'P0002';
+  end if;
   update public.artwork_media set is_cover = (id = p_media) where artwork_id = p_artwork;
+end;
 $$;
 create or replace function public.reorder_artwork_media(p_artwork uuid, ordered_ids uuid[]) returns void
 language sql security invoker set search_path = ''
@@ -108,20 +116,20 @@ language sql stable security definer set search_path = ''
 as $$
   select
     (
-      object_name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/((480|800|1200)\.webp|video\.(mp4|webm))$'
+      -- Legacy layout <artwork>/<file> or additional layout <artwork>/<media>/<file>: either way the
+      -- folder must be the prefix of an existing media row of a published artwork, so removed
+      -- attachments stop being eligible, and video.<ext> must match that row's own extension.
+      object_name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)?((480|800|1200)\.webp|video\.(mp4|webm))$'
       and exists (
-        select 1 from public.artworks a
-        where a.status = 'published' and a.id::text = split_part(object_name, '/', 1)
-      )
-    )
-    or (
-      object_name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/((480|800|1200)\.webp|video\.(mp4|webm))$'
-      and exists (
-        select 1 from public.artwork_media m
+        select 1
+        from public.artwork_media m
         join public.artworks a on a.id = m.artwork_id
         where a.status = 'published'
-          and a.id::text = split_part(object_name, '/', 1)
-          and m.id::text = split_part(object_name, '/', 2)
+          and m.prefix = substring(object_name from '^(.*/)[^/]+$')
+          and (
+            substring(object_name from '[^/]+$') ~ '^(480|800|1200)\.webp$'
+            or (m.kind = 'video' and substring(object_name from '[^/]+$') = 'video.' || m.video_ext)
+          )
       )
     )
     or (

@@ -531,7 +531,10 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
       mediaIndex.delete(target.id);
       if (target.is_cover) {
         const next = mediaOf(artworkId)[0];
-        if (next) await db.rpc('set_artwork_cover', { p_artwork: artworkId, p_media: next.id });
+        if (next) {
+          const { error: coverErr } = await db.rpc('set_artwork_cover', { p_artwork: artworkId, p_media: next.id });
+          if (coverErr) fail(coverErr, 'The attachment was removed, but a new cover could not be set. Choose one manually.');
+        }
       }
       await removeFiles(target);
     },
@@ -544,7 +547,8 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
     async setCover(artworkId, mediaId) {
       if (!mediaEnabled) throw new AdminError(MEDIA_HINT);
       await materialize(artworkId);
-      const target = mediaOf(artworkId).find((m) => m.id === mediaId) ?? mediaOf(artworkId)[0];
+      const target = mediaOf(artworkId).find((m) => m.id === mediaId);
+      if (!target) throw new AdminError('Attachment not found.');
       const { error } = await db.rpc('set_artwork_cover', { p_artwork: artworkId, p_media: target.id });
       if (error) fail(error, 'Could not set the cover.');
     },
@@ -563,13 +567,14 @@ export function createSupabaseStore(url: string, anonKey: string): AdminStore {
     async getMain(): Promise<MainImage> {
       if (!mainEnabled || mainVersion === null) return { set: false, url: '' };
       const path = `${MAIN_DIR}/800.webp`;
-      return { set: true, url: (await signedMap([path])).get(path) ?? '' };
+      const url = (await signedMap([path])).get(path) ?? '';
+      return { set: true, url: url ? `${url}${url.includes('?') ? '&' : '?'}v=${mainVersion}` : '' };
     },
     async setMain(image: ProcessedImage): Promise<MainImage> {
       if (!mainEnabled) throw new AdminError(MEDIA_HINT);
       const files: [string, Blob][] = [[`${MAIN_DIR}/master.webp`, image.master], ...image.variants.map((v): [string, Blob] => [`${MAIN_DIR}/${v.width}.webp`, v.blob])];
       for (const [path, blob] of files) {
-        const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: 'image/webp', upsert: true });
+        const { error } = await db.storage.from(BUCKET).upload(path, blob, { contentType: 'image/webp', upsert: true, cacheControl: '60' });
         if (error) fail(error, 'Upload failed.');
       }
       // Variants are never upscaled: delete stale larger sizes from an earlier, bigger image.
